@@ -100,6 +100,9 @@ def _parser() -> argparse.ArgumentParser:
                         "available; falls back to the python runner")
     verify.add_argument("--baseline", metavar="DIR", type=Path,
                         help="pre-patch tree; compares verdicts and blocks regressions")
+    verify.add_argument("--diff", action="store_true",
+                        help="with --baseline: attach the native structural "
+                        "diff (construct-level changes) to the report")
     verify.add_argument("--export", metavar="FILE", type=Path,
                         help="write a checksum-verified export bundle of all records")
     verify.add_argument("--json", action="store_true",
@@ -250,9 +253,15 @@ def _cmd_verify_patch(args: argparse.Namespace, rules: list[Rule],
         return _error(f"{args.baseline} is not a directory.\n"
                       f"  example: {PROG} verify patched/ "
                       "--baseline original/ --rules rules.json")
+    structural = args.diff
+    if structural and diff_binary() is None:
+        print(f"{PROG}: warning: ironrule-diff not found "
+              "(build rust/ or set IRONRULE_DIFF); "
+              "skipping structural evidence", file=sys.stderr)
+        structural = False
     report = verify_patch(rules, args.baseline, args.path,
                           artifact_class=artifact_class, exclude=args.exclude,
-                          native=native)
+                          native=native, structural=structural)
     audit_ok = (AuditLog(report.baseline.events).verify()
                 and AuditLog(report.current.events).verify())
     if args.export:
@@ -270,6 +279,13 @@ def _cmd_verify_patch(args: argparse.Namespace, rules: list[Rule],
         for d in summary["deltas"]:
             tag = "REGRESSION" if d["regression"] else "delta"
             print(f"  {d['spec_id']} {d['baseline']} -> {d['current']} {tag}")
+        if summary.get("structural"):
+            s = summary["structural"]
+            c = s["constructs"]
+            print(f"diff: {s['modified']} modified, {s['added']} added, "
+                  f"{s['removed']} removed, {s['comments_only']} comments-only "
+                  f"(constructs +{c['added']} -{c['removed']} "
+                  f"sig~{c['signature_changed']} body~{c['body_changed']})")
         print(f"gate: {'BLOCKED' if report.blocked else 'allowed'}")
         n_events = len(report.baseline.events) + len(report.current.events)
         print(f"audit: {n_events} events, "

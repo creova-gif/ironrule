@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from ironrule.cli import EXIT_BLOCKED, main
 from src.native import diff_binary, native_binary, native_diff, native_scan
+from src.packs import load_pack
 from src.runner import evaluate_invariant, scan
 from src.schemas import (
     Invariant,
@@ -169,6 +170,24 @@ class TestNativeDiff(unittest.TestCase):
             (root / "x.py").write_text("x = 1\n")
             code, _, _ = run_cli(["diff", str(root), str(root)])
         self.assertEqual(code, 0)
+
+    def test_verify_baseline_attaches_structural(self):
+        tmp, base, curr = self._trees()
+        with tmp:
+            _, out, _ = run_cli(
+                ["verify", str(curr), "--baseline", str(base), "--diff"])
+        self.assertIn("diff:", out)
+        self.assertIn("constructs", out)
+
+    def test_patch_report_structural_field(self):
+        from src.patch import verify_patch
+        tmp, base, curr = self._trees()
+        rules = list(load_pack("baseline").rules)
+        with tmp:
+            report = verify_patch(rules, base, curr, structural=True)
+        self.assertIsNotNone(report.structural)
+        self.assertEqual(
+            report.summary()["structural"]["constructs"]["added"], 1)
 
 
 class TestNativeFallback(unittest.TestCase):

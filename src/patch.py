@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from src.native import native_diff
 from src.schemas import ArtifactClass, Record, Rule, Verdict
 from src.verify import VerificationReport, verify_rules
 
@@ -40,6 +41,8 @@ class PatchReport:
     baseline: VerificationReport
     current: VerificationReport
     deltas: tuple[SpecDelta, ...]
+    # Construct-level diff evidence from the native differ, when requested.
+    structural: dict | None = None
 
     @property
     def regressions(self) -> tuple[SpecDelta, ...]:
@@ -70,6 +73,7 @@ class PatchReport:
             ],
             "regressions": len(self.regressions),
             "blocked": self.blocked,
+            "structural": (self.structural or {}).get("summary"),
         }
 
 
@@ -82,6 +86,7 @@ def verify_patch(
     verified_at: str | None = None,
     exclude: Iterable[str] = (),
     native: bool = False,
+    structural: bool = False,
 ) -> PatchReport:
     """Verify rules against baseline and patched trees and diff the verdicts."""
     rule_list = list(rules)
@@ -106,8 +111,11 @@ def verify_patch(
         for spec_id in sorted(base_by_spec.keys() & curr_by_spec.keys())
         if base_by_spec[spec_id].verdict is not curr_by_spec[spec_id].verdict
     )
+    structural_doc = (
+        native_diff(baseline_root, current_root) if structural else None)
     return PatchReport(
         baseline=baseline,
         current=current,
         deltas=deltas,
+        structural=structural_doc,
     )
