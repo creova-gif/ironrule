@@ -28,6 +28,7 @@ _SCOPE_PATTERNS = (
                      r"\bpost[- ]release\b")),
 )
 _BACKTICKED = re.compile(r"`([^`]+)`")
+_WITHIN = re.compile(r"\bwithin\s+(\d+)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,11 @@ def compile_rule_text(rule: Rule) -> Compilation:
     else:
         predicate = ""
         notes.append("no backticked predicate; manual authoring required")
+    bound: int | None = None
+    if quantifier is Quantifier.EVENTUALLY and (
+            match := _WITHIN.search(rule.body)):
+        bound = int(match.group(1))
+        notes.append(f"bound={bound} events via 'within {bound}'")
     spec = PropertySpec.create(
         rule_id=rule.rule_id,
         subject=rule.title,
@@ -88,5 +94,6 @@ def compile_rule_text(rule: Rule) -> Compilation:
         predicate=predicate,
         scope=scope,
         rationale="; ".join(notes),
+        bound=bound,
     )
     return Compilation(spec=spec, assumptions=tuple(notes))

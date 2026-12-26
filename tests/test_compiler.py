@@ -30,6 +30,16 @@ class TestQuantifierDetection(unittest.TestCase):
         self.assertEqual(compilation.spec.quantifier, Quantifier.ALWAYS)
         self.assertTrue(any("defaulted" in a for a in compilation.assumptions))
 
+    def test_bound_extracted_for_eventually(self):
+        compilation = compile_rule_text(
+            rule("the job eventually completes within 3 retries"))
+        self.assertEqual(compilation.spec.bound, 3)
+        self.assertTrue(any("bound=3" in a for a in compilation.assumptions))
+
+    def test_unbounded_eventually(self):
+        compilation = compile_rule_text(rule("the job eventually completes"))
+        self.assertIsNone(compilation.spec.bound)
+
 
 class TestScopeDetection(unittest.TestCase):
     def test_file_scope(self):

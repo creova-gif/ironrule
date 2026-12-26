@@ -29,5 +29,6 @@ at release time to pin the whole chain.
 - **Heuristic compiler is advisory.** `src/compiler.py` inferences are recorded
   in `spec.rationale` / `Compilation.assumptions` and must be human-reviewed
   before a spec gates a release.
-- **`EVENTUALLY` specs are not statically provable.** The runner returns
-  INCONCLUSIVE; runtime/liveness monitoring lands with the drift-monitoring tier.
+- **`EVENTUALLY` specs check recorded traces, not live runtime.** UNIT_TEST
+  invariants replay `.jsonl`/`.ndjson` event logs with optional `within N`
+  bounds; continuous live monitoring lands with the drift-monitoring tier.

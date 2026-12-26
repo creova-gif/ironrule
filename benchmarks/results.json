@@ -6,7 +6,7 @@
     "lines": 20000,
     "seed": 0
   },
-  "elapsed_ms": 28.773,
+  "elapsed_ms": 54.388,
   "files_with_hits": 8,
   "pattern": "password|ssn|api_key",
   "scanned_files": 200,

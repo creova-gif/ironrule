@@ -7,7 +7,9 @@ spec's quantifier and scope:
 - NEVER: any hit -> VIOLATED; no hits -> PASSED
 - ALWAYS + scope file: every scanned file must contain a hit, else FAILED
 - ALWAYS + wider scope: at least one hit -> PASSED, else FAILED
-- EVENTUALLY: INCONCLUSIVE (liveness cannot be proven statically)
+- EVENTUALLY (UNIT_TEST kind): replay .jsonl/.ndjson trace events; a
+  witness within spec.bound events (or anywhere when unbounded) -> PASSED,
+  else FAILED; no trace files -> INCONCLUSIVE
 - TYPECHECK / BUDGET / CUSTOM kinds: INCONCLUSIVE (no static runner yet)
 """
 from __future__ import annotations
@@ -32,7 +34,33 @@ SCANNABLE_EXTENSIONS = frozenset({
 
 _SKIP_DIRS = frozenset({".git", "__pycache__", "node_modules", ".venv", "venv"})
 
+TRACE_EXTENSIONS = frozenset({".jsonl", ".ndjson"})
+
 _MAX_EVIDENCE = 50
+
+
+def trace_files(root: Path) -> list[Path]:
+    files = [
+        path for path in root.rglob("*")
+        if path.is_file()
+        and path.suffix in TRACE_EXTENSIONS
+        and not any(part in _SKIP_DIRS for part in path.parts)
+    ]
+    return sorted(files)
+
+
+def _iter_events(root: Path) -> list[tuple[str, str]]:
+    """All trace events as (file:line, text), in deterministic order."""
+    events: list[tuple[str, str]] = []
+    for path in trace_files(root):
+        try:
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for no, line in enumerate(lines, start=1):
+            if line.strip():
+                events.append((f"{path}:{no}", line.strip()))
+    return events
 
 
 def scannable_files(root: Path) -> list[Path]:
@@ -69,6 +97,8 @@ def evaluate_invariant(
     root: Path,
 ) -> tuple[Verdict, tuple[str, ...]]:
     """Run one invariant against a tree and return (verdict, evidence)."""
+    if invariant.kind is InvariantKind.UNIT_TEST:
+        return _evaluate_trace(spec, invariant, root)
     if invariant.kind not in (InvariantKind.LINT, InvariantKind.CONTRACT):
         return Verdict.INCONCLUSIVE, (f"{invariant.kind.value}: no static runner",)
     if not invariant.expression:
@@ -104,4 +134,36 @@ def evaluate_invariant(
         return Verdict.FAILED, ("required pattern absent from tree",)
 
     return Verdict.INCONCLUSIVE, (
-        "eventually/liveness cannot be proven by static scan",)
+        "eventually specs need a UNIT_TEST invariant over trace files",)
+
+
+def _evaluate_trace(
+    spec: PropertySpec,
+    invariant: Invariant,
+    root: Path,
+) -> tuple[Verdict, tuple[str, ...]]:
+    if spec.quantifier is not Quantifier.EVENTUALLY:
+        return Verdict.INCONCLUSIVE, (
+            (f"unit_test invariant needs an eventually spec, got "
+             f"{spec.quantifier.value}"),)
+    if not invariant.expression:
+        return Verdict.INCONCLUSIVE, ("empty predicate; spec needs authoring",)
+    try:
+        pattern = re.compile(invariant.expression)
+    except re.error as exc:
+        return Verdict.INCONCLUSIVE, (f"invalid expression: {exc}",)
+
+    events = _iter_events(root)
+    if not events:
+        return Verdict.INCONCLUSIVE, (
+            "no .jsonl/.ndjson trace files found",)
+
+    bound = spec.bound
+    window = events[:bound] if bound is not None else events
+    for i, (loc, line) in enumerate(window, start=1):
+        if pattern.search(line):
+            return Verdict.PASSED, (
+                f"witnessed at event {i}: {loc} {line[:120]}",)
+    limit = f"first {bound}" if bound is not None else "all"
+    return Verdict.FAILED, (
+        f"no witness in {limit} event(s) ({len(events)} total)",)

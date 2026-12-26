@@ -9,7 +9,7 @@ class TestEvalHarness(unittest.TestCase):
     def test_synthetic_corpus_perfect_accuracy(self):
         report = run_evals()
         self.assertEqual(report["artifact_class"], "synthetic")
-        self.assertEqual(report["cases"], 4)
+        self.assertEqual(report["cases"], 6)
         self.assertEqual(report["accuracy"], 1.0)
 
     def test_report_is_deterministic(self):

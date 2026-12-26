@@ -156,7 +156,11 @@ class Rule:
 
 @dataclass(frozen=True)
 class PropertySpec:
-    """A machine-checkable property compiled from a Rule."""
+    """A machine-checkable property compiled from a Rule.
+
+    ``bound`` bounds EVENTUALLY specs to the first N trace events;
+    ``None`` means unbounded. Additive field — records without it parse.
+    """
 
     spec_id: str
     rule_id: str
@@ -165,6 +169,7 @@ class PropertySpec:
     predicate: str
     scope: Scope
     rationale: str = ""
+    bound: int | None = None
 
     RECORD_TYPE: ClassVar[str] = "property_spec"
 
@@ -177,15 +182,20 @@ class PropertySpec:
         predicate: str,
         scope: Scope,
         rationale: str = "",
+        bound: int | None = None,
     ) -> PropertySpec:
-        payload = {"rule_id": rule_id, "subject": subject,
+        if bound is not None and bound < 1:
+            raise SchemaError("bound: expected positive int")
+        payload: dict[str, Any] = {"rule_id": rule_id, "subject": subject,
                    "quantifier": quantifier.value, "predicate": predicate,
                    "scope": scope.value, "rationale": rationale}
+        if bound is not None:
+            payload["bound"] = bound
         return cls(stable_id("spec", payload), rule_id, subject, quantifier,
-                   predicate, scope, rationale)
+                   predicate, scope, rationale, bound)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "type": self.RECORD_TYPE,
             "spec_id": self.spec_id,
             "rule_id": self.rule_id,
@@ -195,9 +205,16 @@ class PropertySpec:
             "scope": self.scope.value,
             "rationale": self.rationale,
         }
+        if self.bound is not None:
+            data["bound"] = self.bound
+        return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> PropertySpec:
+        bound = data.get("bound")
+        if bound is not None and (
+                not isinstance(bound, int) or isinstance(bound, bool) or bound < 1):
+            raise SchemaError("bound: expected positive int")
         return cls(
             spec_id=str(_require(data, "spec_id")),
             rule_id=str(_require(data, "rule_id")),
@@ -206,6 +223,7 @@ class PropertySpec:
             predicate=str(_require(data, "predicate")),
             scope=_enum(Scope, _require(data, "scope"), "scope"),
             rationale=str(data.get("rationale", "")),
+            bound=bound,
         )
 
 

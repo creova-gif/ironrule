@@ -89,6 +89,47 @@ class TestEvaluate(unittest.TestCase):
             verdict, _ = evaluate_invariant(spec, inv, Path(tmp))
         self.assertEqual(verdict, Verdict.INCONCLUSIVE)
 
+    def test_eventually_witnessed_passes(self):
+        spec = make_spec(Quantifier.EVENTUALLY, predicate="charge\\.settled")
+        inv = Invariant.create(spec.spec_id, InvariantKind.UNIT_TEST,
+                               spec.predicate, "m")
+        with tempfile.TemporaryDirectory() as tmp:
+            write_tree(Path(tmp), {"trace.jsonl":
+                                   '{"e":"charge.created"}\n'
+                                   '{"e":"charge.settled"}\n'})
+            verdict, evidence = evaluate_invariant(spec, inv, Path(tmp))
+        self.assertEqual(verdict, Verdict.PASSED)
+        self.assertTrue(any("event 2" in e for e in evidence))
+
+    def test_eventually_beyond_bound_fails(self):
+        spec = make_spec(Quantifier.EVENTUALLY, predicate="settled")
+        spec = PropertySpec(spec.spec_id, spec.rule_id, spec.subject,
+                            spec.quantifier, spec.predicate, spec.scope,
+                            spec.rationale, bound=2)
+        inv = Invariant.create(spec.spec_id, InvariantKind.UNIT_TEST,
+                               "settled", "m")
+        with tempfile.TemporaryDirectory() as tmp:
+            write_tree(Path(tmp), {"trace.jsonl": "a\nb\nsettled\n"})
+            verdict, evidence = evaluate_invariant(spec, inv, Path(tmp))
+        self.assertEqual(verdict, Verdict.FAILED)
+        self.assertTrue(any("first 2" in e for e in evidence))
+
+    def test_eventually_no_witness_fails(self):
+        spec = make_spec(Quantifier.EVENTUALLY, predicate="settled")
+        inv = Invariant.create(spec.spec_id, InvariantKind.UNIT_TEST,
+                               "settled", "m")
+        with tempfile.TemporaryDirectory() as tmp:
+            write_tree(Path(tmp), {"trace.jsonl": "a\nb\n"})
+            verdict, _ = evaluate_invariant(spec, inv, Path(tmp))
+        self.assertEqual(verdict, Verdict.FAILED)
+
+    def test_unit_test_on_non_eventually_inconclusive(self):
+        spec = make_spec(Quantifier.NEVER)
+        inv = Invariant.create(spec.spec_id, InvariantKind.UNIT_TEST, "x", "m")
+        with tempfile.TemporaryDirectory() as tmp:
+            verdict, _ = evaluate_invariant(spec, inv, Path(tmp))
+        self.assertEqual(verdict, Verdict.INCONCLUSIVE)
+
     def test_unrunnable_kind_inconclusive(self):
         spec = make_spec(Quantifier.NEVER)
         inv = Invariant.create(spec.spec_id, InvariantKind.BUDGET, "x", "m")

@@ -53,5 +53,31 @@
       "client.py": "def request():\n    return 200\n"
     },
     "expected_verdict": "inconclusive"
+  },
+  {
+    "id": "liveness-witnessed",
+    "rule": {
+      "title": "Charge eventually settles",
+      "body": "The charge eventually settles within 5 events. Pattern: `charge\\.settled`",
+      "source": "product",
+      "severity": "info"
+    },
+    "files": {
+      "trace.jsonl": "{\"event\": \"charge.created\"}\n{\"event\": \"charge.settled\"}\n"
+    },
+    "expected_verdict": "passed"
+  },
+  {
+    "id": "liveness-bound-missed",
+    "rule": {
+      "title": "Charge eventually settles",
+      "body": "The charge eventually settles within 2 events. Pattern: `charge\\.settled`",
+      "source": "product",
+      "severity": "info"
+    },
+    "files": {
+      "trace.jsonl": "{\"event\": \"charge.created\"}\n{\"event\": \"charge.retried\"}\n{\"event\": \"charge.settled\"}\n"
+    },
+    "expected_verdict": "failed"
   }
 ]

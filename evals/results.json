@@ -1,8 +1,8 @@
 {
   "accuracy": 1.0,
   "artifact_class": "synthetic",
-  "cases": 4,
-  "correct": 4,
+  "cases": 6,
+  "correct": 6,
   "details": [
     {
       "actual": "violated",
@@ -42,11 +42,36 @@
       "assumptions": [
         "quantifier=eventually via 'eventually'",
         "scope defaulted to repo",
-        "no backticked predicate; manual authoring required"
+        "no backticked predicate; manual authoring required",
+        "bound=3 events via 'within 3'"
       ],
       "correct": true,
       "expected": "inconclusive",
       "id": "liveness-unprovable"
+    },
+    {
+      "actual": "passed",
+      "assumptions": [
+        "quantifier=eventually via 'eventually'",
+        "scope defaulted to repo",
+        "predicate extracted from backticked pattern",
+        "bound=5 events via 'within 5'"
+      ],
+      "correct": true,
+      "expected": "passed",
+      "id": "liveness-witnessed"
+    },
+    {
+      "actual": "failed",
+      "assumptions": [
+        "quantifier=eventually via 'eventually'",
+        "scope defaulted to repo",
+        "predicate extracted from backticked pattern",
+        "bound=2 events via 'within 2'"
+      ],
+      "correct": true,
+      "expected": "failed",
+      "id": "liveness-bound-missed"
     }
   ],
   "evaluated_at": "2026-01-01T00:00:00+00:00",

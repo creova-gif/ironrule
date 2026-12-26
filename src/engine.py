@@ -77,6 +77,7 @@ class VerificationEngine:
         predicate: str,
         scope: Scope,
         rationale: str = "",
+        bound: int | None = None,
     ) -> PropertySpec:
         spec = PropertySpec.create(
             rule_id=rule.rule_id,
@@ -85,6 +86,7 @@ class VerificationEngine:
             predicate=predicate,
             scope=scope,
             rationale=rationale,
+            bound=bound,
         )
         self._audit("spec.compiled", spec.to_dict())
         return spec

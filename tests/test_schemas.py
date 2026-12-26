@@ -51,6 +51,11 @@ class TestRecordRoundTrip(unittest.TestCase):
     def test_property_spec_round_trip(self):
         spec = make_spec(make_rule())
         self.assertEqual(PropertySpec.from_dict(spec.to_dict()), spec)
+        bounded = PropertySpec.create(spec.rule_id, "s", Quantifier.EVENTUALLY,
+                                      "p", Scope.RUNTIME, bound=3)
+        self.assertEqual(PropertySpec.from_dict(bounded.to_dict()), bounded)
+        self.assertEqual(bounded.to_dict()["bound"], 3)
+        self.assertNotIn("bound", spec.to_dict())
 
     def test_invariant_round_trip(self):
         spec = make_spec(make_rule())
