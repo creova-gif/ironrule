@@ -4,5 +4,10 @@ All notable changes to `ironrule` are documented in this file.
 
 ## [Unreleased]
 ### Added
+- Core schemas and portable export bundles (Day 1): rule/spec/invariant/guard/result/event records with content-addressed IDs and checksum-verified JSON exports.
+- Verification engine and hash-chained audit trail (Day 2).
+- Spec-to-property compiler, static invariant runner, reproducible `evals/` and `benchmarks/` (Day 3).
+- Enterprise boundary: license-gated rulepacks, drift monitoring, SOC 2 / ISO 27001 / FDA evidence packs; expanded `docs/THREAT_MODEL.md` controls (Day 4).
+- End-to-end `verify_rules` orchestration with blocking gate decisions; moat register promoted M1 -> M2 (Day 5).
 - Build-ready repository scaffolding: `pyproject.toml`, `CONTRIBUTING.md`, `CHANGELOG.md`, `Dockerfile`, `.dockerignore`, `.github/workflows/ci.yml`, `docs/adr/`, and unit-tested `src/core.py`.
 - Full governance & moat pack (`README.md`, `PROJECT_SPEC.md`, `TASKS.md`, `docs/MOAT.md`, `docs/THREAT_MODEL.md`, `docs/strategy/moat_register.yaml`, and `docs/word/ironrule-build-spec.docx`).
