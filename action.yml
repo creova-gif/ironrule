@@ -1,0 +1,90 @@
+name: ironrule
+description: >-
+  Spec-first code verification gate. Compiles written rules to property
+  specs, scans the tree, and blocks the workflow when a critical gate
+  fails. Exit 0 pass, 1 blocked, 2 error.
+author: ironrule
+branding:
+  icon: shield
+  color: red
+inputs:
+  path:
+    description: Source tree to verify
+    required: false
+    default: "."
+  rules:
+    description: Path to a JSON rules file (mutually exclusive with pack)
+    required: false
+    default: ""
+  pack:
+    description: Rulepack name — free (baseline) or licensed (fintech, medtech, safety_critical)
+    required: false
+    default: ""
+  baseline:
+    description: Pre-patch tree for patch-equivalence verification
+    required: false
+    default: ""
+  diff:
+    description: Attach structural construct-diff evidence (requires native + baseline)
+    required: false
+    default: "false"
+  exclude:
+    description: Comma-separated glob patterns to skip (relative to target)
+    required: false
+    default: ""
+  artifact-class:
+    description: Provenance tag for results (synthetic|laboratory|pilot|production)
+    required: false
+    default: "synthetic"
+  export:
+    description: Write a checksum-verified export bundle to this path
+    required: false
+    default: ""
+  license-key:
+    description: Signed license key for /ee features (use a secret!)
+    required: false
+    default: ""
+  native:
+    description: Build and use the Rust scanner/differ (requires cargo)
+    required: false
+    default: "false"
+  python-version:
+    description: Python version for the runner
+    required: false
+    default: "3.12"
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install ironrule
+      shell: bash
+      run: pip install "$GITHUB_ACTION_PATH"
+    - name: Build native binaries
+      if: ${{ inputs.native == 'true' || inputs.diff == 'true' }}
+      shell: bash
+      run: |
+        cargo build --release --manifest-path "$GITHUB_ACTION_PATH/rust/Cargo.toml"
+        echo "IRONRULE_SCANNER=$GITHUB_ACTION_PATH/rust/target/release/ironrule-scan" >> "$GITHUB_ENV"
+        echo "IRONRULE_DIFF=$GITHUB_ACTION_PATH/rust/target/release/ironrule-diff" >> "$GITHUB_ENV"
+    - name: ironrule verify
+      shell: bash
+      env:
+        IRONRULE_LICENSE_KEY: ${{ inputs.license-key }}
+      run: |
+        set -e
+        args=(verify "${{ inputs.path }}")
+        if [ -n "${{ inputs.rules }}" ]; then args+=(--rules "${{ inputs.rules }}"); fi
+        if [ -n "${{ inputs.pack }}" ]; then args+=(--pack "${{ inputs.pack }}"); fi
+        if [ -n "${{ inputs.baseline }}" ]; then args+=(--baseline "${{ inputs.baseline }}"); fi
+        if [ "${{ inputs.diff }}" = "true" ]; then args+=(--diff); fi
+        if [ "${{ inputs.native }}" = "true" ]; then args+=(--native); fi
+        if [ -n "${{ inputs.artifact-class }}" ]; then args+=(--artifact-class "${{ inputs.artifact-class }}"); fi
+        if [ -n "${{ inputs.export }}" ]; then args+=(--export "${{ inputs.export }}"); fi
+        if [ -n "${{ inputs.exclude }}" ]; then
+          IFS=',' read -ra globs <<< "${{ inputs.exclude }}"
+          for g in "${globs[@]}"; do args+=(--exclude "$g"); done
+        fi
+        ironrule "${args[@]}"

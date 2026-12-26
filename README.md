@@ -33,6 +33,24 @@ python3 -m evals.run_evals && python3 -m benchmarks.run_benchmarks
 
 `pip install -e .` exposes the `ironrule` command.
 
+### GitHub Action
+
+The composite action at the repo root gates PRs with one step:
+
+```yaml
+- uses: <owner>/ironrule@v1
+  with:
+    path: src
+    rules: rules.json          # or `pack: baseline` (free) / `pack: fintech`
+    exclude: 'rulepacks/*'
+    # baseline: path/to/pre-patch-tree   # patch gate
+    # diff: 'true'                       # structural construct evidence
+    # native: 'true'                     # build rust scanner + differ (needs cargo)
+    # license-key: ${{ secrets.IRONRULE_LICENSE_KEY }}
+```
+
+The action installs ironrule from the pinned ref, optionally builds the Rust binaries, and fails the job on a blocked gate. Ironrule's own CI calls it via `uses: ./`, so the wrapper itself is exercised on every push.
+
 Ironrule verifies itself: the committed `rules.json` holds the project's own rules (no secrets, no `eval()`, no `IRONRULE_LICENSE_KEY` in core, docstrings required), and CI runs `verify src` on every push. The rules file deliberately lives at the repo root — outside the scanned tree — since a rules file inside it would flag its own pattern literals; the same reason CI passes `--exclude 'rulepacks/*'` (pack data is specification, not target code).
 
 ## Key Docs

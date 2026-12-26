@@ -14,3 +14,10 @@ jobs:
         run: python3 -m unittest discover -s tests -v
       - name: Self-verify core against rules.json
         run: python3 -m ironrule.cli verify src --rules rules.json --artifact-class laboratory --exclude 'rulepacks/*'
+      - name: Dogfood composite action
+        uses: ./
+        with:
+          path: src
+          rules: rules.json
+          exclude: 'rulepacks/*'
+          artifact-class: laboratory
