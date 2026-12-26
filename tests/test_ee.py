@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from ee.drift import detect_drift
 from ee.evidence import build_evidence_pack, pack_manifest
-from ee.license_check import EnterpriseFeatureUnavailable
+from ee.license_check import EnterpriseFeatureUnavailable, mint_license
 from ee.rulepacks import UnknownRulepack, load_rulepack
 from src.schemas import (
     ArtifactClass,
@@ -16,7 +16,9 @@ from src.schemas import (
     Verdict,
 )
 
-LICENSE_ENV = {"IRONRULE_LICENSE_KEY": "test-license-key"}
+LICENSE_ENV = {
+    "IRONRULE_LICENSE_KEY": mint_license("Test Co", ["*"], "2099-01-01")
+}
 
 
 def make_result(spec_id: str, verdict: Verdict) -> CheckResult:

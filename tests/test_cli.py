@@ -8,6 +8,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+from ee.license_check import mint_license
 from ironrule.cli import EXIT_BLOCKED, EXIT_ERROR, main
 
 
@@ -150,7 +151,8 @@ class TestVerify(unittest.TestCase):
         self.assertEqual(code, EXIT_ERROR)
         self.assertIn("example:", err)
 
-    @patch.dict(os.environ, {"IRONRULE_LICENSE_KEY": "test-key"})
+    @patch.dict(os.environ, {"IRONRULE_LICENSE_KEY":
+                             mint_license("Test", ["*"], "2099-01-01")})
     def test_licensed_pack(self):
         with tempfile.TemporaryDirectory() as tmp:
             write_tree(Path(tmp), {"pay.py": "log(cvv)\n"})

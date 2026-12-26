@@ -20,7 +20,11 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from ee.license_check import EnterpriseFeatureUnavailable
+from ee.license_check import (
+    EnterpriseFeatureUnavailable,
+    inspect_license,
+    mint_license,
+)
 from ee.rulepacks import AVAILABLE_PACKS as EE_PACKS
 from ee.rulepacks import load_rulepack
 from src.audit import AuditLog
@@ -109,6 +113,23 @@ def _parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter)
     bundle.add_argument("action", choices=["check"])
     bundle.add_argument("file", type=Path, help="bundle JSON file to check")
+
+    license_ = sub.add_parser(
+        "license", help="mint and inspect license keys",
+        epilog="Examples:\n"
+               "  ironrule license mint --licensee 'Acme' "
+               "--features 'rulepack:*' --expires 2030-01-01\n"
+               "  ironrule license inspect irl_eyJ...\n",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    license_.add_argument("action", choices=["mint", "inspect"])
+    license_.add_argument("key", nargs="?",
+                          help="key to inspect (inspect action)")
+    license_.add_argument("--licensee", help="license holder name (mint)")
+    license_.add_argument("--features",
+                          help="comma-separated features, e.g. "
+                          "rulepack:*,drift-monitoring,evidence-packs (mint)")
+    license_.add_argument("--expires",
+                          help="expiry date YYYY-MM-DD (mint)")
     return parser
 
 
@@ -259,6 +280,34 @@ def _cmd_bundle(args: argparse.Namespace) -> int:
     return 0 if ok else EXIT_BLOCKED
 
 
+def _cmd_license(args: argparse.Namespace) -> int:
+    if args.action == "mint":
+        if not args.licensee or not args.features or not args.expires:
+            return _error("mint requires --licensee, --features, --expires\n"
+                          f"  example: {PROG} license mint --licensee 'Acme' "
+                          "--features 'rulepack:*' --expires 2030-01-01")
+        features = [f.strip() for f in args.features.split(",") if f.strip()]
+        try:
+            key = mint_license(args.licensee, features, args.expires)
+        except ValueError as exc:
+            return _error(str(exc))
+        print(key)
+        return 0
+    if not args.key:
+        return _error("inspect requires a key argument\n"
+                      f"  example: {PROG} license inspect irl_eyJ...")
+    info = inspect_license(args.key.strip())
+    if not info.licensee:
+        print(f"license: INVALID ({info.reason})")
+        return EXIT_BLOCKED
+    status = "valid" if info.valid else f"INVALID ({info.reason})"
+    print(f"license: {status}")
+    print(f"  licensee: {info.licensee}")
+    print(f"  features: {', '.join(info.features)}")
+    print(f"  expires: {info.expires}")
+    return 0 if info.valid else EXIT_BLOCKED
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.version:
@@ -271,6 +320,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_packs(args)
         case "bundle":
             return _cmd_bundle(args)
+        case "license":
+            return _cmd_license(args)
         case None:
             _parser().print_help()
             return EXIT_ERROR
