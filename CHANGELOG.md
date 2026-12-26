@@ -10,5 +10,6 @@ All notable changes to `ironrule` are documented in this file.
 - Enterprise boundary: license-gated rulepacks, drift monitoring, SOC 2 / ISO 27001 / FDA evidence packs; expanded `docs/THREAT_MODEL.md` controls (Day 4).
 - End-to-end `verify_rules` orchestration with blocking gate decisions; moat register promoted M1 -> M2 (Day 5).
 - `ironrule` CLI (`ironrule/cli.py` — outside `src/` to preserve the core/ee boundary): `verify`, `packs`, `bundle check` with JSON output, stdin rules, bundle export, and gate exit codes.
+- Patch-equivalence verification (`src/patch.py`, `verify --baseline`): verifies rules over pre/post trees and gates on verdict regressions — the open-core "single-file patch checker" half of the legacy-repair wedge.
 - Build-ready repository scaffolding: `pyproject.toml`, `CONTRIBUTING.md`, `CHANGELOG.md`, `Dockerfile`, `.dockerignore`, `.github/workflows/ci.yml`, `docs/adr/`, and unit-tested `src/core.py`.
 - Full governance & moat pack (`README.md`, `PROJECT_SPEC.md`, `TASKS.md`, `docs/MOAT.md`, `docs/THREAT_MODEL.md`, `docs/strategy/moat_register.yaml`, and `docs/word/ironrule-build-spec.docx`).

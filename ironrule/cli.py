@@ -24,6 +24,7 @@ from ee.license_check import EnterpriseFeatureUnavailable
 from ee.rulepacks import AVAILABLE_PACKS, load_rulepack
 from src.audit import AuditLog
 from src.exports import export_records, load_bundle, save_bundle, verify_bundle
+from src.patch import verify_patch
 from src.schemas import (
     ArtifactClass,
     Rule,
@@ -43,6 +44,7 @@ Examples:
   ironrule verify src/ --rules rules.json --json
   cat rules.json | ironrule verify . --rules -
   ironrule verify . --pack fintech --export bundle.json
+  ironrule verify patched/ --baseline original/ --rules rules.json
 
 Rules file: JSON array of {"title","body","source","severity","tags"?}
 where source is product|compliance|safety and severity is info|warning|critical.
@@ -78,6 +80,8 @@ def _parser() -> argparse.ArgumentParser:
                         choices=[a.value for a in ArtifactClass],
                         default=ArtifactClass.SYNTHETIC.value,
                         help="provenance tag for results (default: synthetic)")
+    verify.add_argument("--baseline", metavar="DIR", type=Path,
+                        help="pre-patch tree; compares verdicts and blocks regressions")
     verify.add_argument("--export", metavar="FILE", type=Path,
                         help="write a checksum-verified export bundle of all records")
     verify.add_argument("--json", action="store_true",
@@ -140,8 +144,10 @@ def _cmd_verify(args: argparse.Namespace) -> int:
     except EnterpriseFeatureUnavailable as exc:
         return _error(f"{exc}\n  set IRONRULE_LICENSE_KEY, or use --rules "
                       "with the open-source rule format")
-    report = verify_rules(rules, args.path,
-                          artifact_class=ArtifactClass(args.artifact_class))
+    artifact_class = ArtifactClass(args.artifact_class)
+    if args.baseline:
+        return _cmd_verify_patch(args, rules, artifact_class)
+    report = verify_rules(rules, args.path, artifact_class=artifact_class)
     audit_ok = AuditLog(report.events).verify()
     if args.export:
         bundle = export_records(report.records())
@@ -164,6 +170,40 @@ def _cmd_verify(args: argparse.Namespace) -> int:
         else:
             print("gate: allowed")
         print(f"audit: {len(report.events)} events, "
+              f"chain {'verified' if audit_ok else 'BROKEN'}")
+        if args.export:
+            print(f"export: {args.export}")
+    return EXIT_BLOCKED if report.blocked else 0
+
+
+def _cmd_verify_patch(args: argparse.Namespace, rules: list[Rule],
+                      artifact_class: ArtifactClass) -> int:
+    if not args.baseline.is_dir():
+        return _error(f"{args.baseline} is not a directory.\n"
+                      f"  example: {PROG} verify patched/ "
+                      "--baseline original/ --rules rules.json")
+    report = verify_patch(rules, args.baseline, args.path,
+                          artifact_class=artifact_class)
+    audit_ok = (AuditLog(report.baseline.events).verify()
+                and AuditLog(report.current.events).verify())
+    if args.export:
+        save_bundle(export_records(report.records()), args.export)
+    summary = report.summary()
+    if args.json:
+        print(json.dumps({**summary, "audit_verified": audit_ok},
+                         indent=2, sort_keys=True))
+    else:
+        print(f"patch: baseline={summary['baseline']} "
+              f"current={summary['current']} "
+              f"artifact_class={summary['artifact_class']}")
+        print(f"specs: {summary['specs']}  deltas: {len(summary['deltas'])}  "
+              f"regressions: {summary['regressions']}")
+        for d in summary["deltas"]:
+            tag = "REGRESSION" if d["regression"] else "delta"
+            print(f"  {d['spec_id']} {d['baseline']} -> {d['current']} {tag}")
+        print(f"gate: {'BLOCKED' if report.blocked else 'allowed'}")
+        n_events = len(report.baseline.events) + len(report.current.events)
+        print(f"audit: {n_events} events, "
               f"chain {'verified' if audit_ok else 'BROKEN'}")
         if args.export:
             print(f"export: {args.export}")

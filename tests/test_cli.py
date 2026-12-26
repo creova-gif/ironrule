@@ -111,6 +111,45 @@ class TestVerify(unittest.TestCase):
         self.assertEqual(check_code, 0)
         self.assertIn("ok", check_out)
 
+    def test_baseline_regression_blocks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            before = write_tree(root / "before", {"a.py": "x = 1\n"})
+            after = write_tree(root / "after", {"a.py": "eval('x')\n"})
+            rules_path = write_tree(root, {"rules.json": RULES}) / "rules.json"
+            code, out, _ = run_cli([
+                "verify", str(after), "--baseline", str(before),
+                "--rules", str(rules_path)])
+        self.assertEqual(code, EXIT_BLOCKED)
+        self.assertIn("REGRESSION", out)
+        self.assertIn("BLOCKED", out)
+
+    def test_baseline_clean_patch_allowed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            before = write_tree(root / "before", {"a.py": "eval('x')\n"})
+            after = write_tree(root / "after", {"a.py": "x = 1\n"})
+            rules_path = write_tree(root, {"rules.json": RULES}) / "rules.json"
+            code, out, _ = run_cli([
+                "verify", str(after), "--baseline", str(before),
+                "--rules", str(rules_path), "--json"])
+        self.assertEqual(code, 0)
+        summary = json.loads(out)
+        self.assertEqual(summary["regressions"], 0)
+        self.assertEqual(summary["deltas"][0]["current"], "passed")
+        self.assertFalse(summary["blocked"])
+
+    def test_baseline_missing_dir_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_tree(root / "after", {"a.py": "x\n"})
+            rules_path = write_tree(root, {"rules.json": RULES}) / "rules.json"
+            code, _, err = run_cli([
+                "verify", str(root / "after"), "--baseline",
+                str(root / "nope"), "--rules", str(rules_path)])
+        self.assertEqual(code, EXIT_ERROR)
+        self.assertIn("example:", err)
+
     @patch.dict(os.environ, {"IRONRULE_LICENSE_KEY": "test-key"})
     def test_licensed_pack(self):
         with tempfile.TemporaryDirectory() as tmp:
