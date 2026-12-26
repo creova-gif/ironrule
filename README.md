@@ -17,6 +17,18 @@ Directly operationalizes the shift toward spec-first engineering (#27), routine 
 - Enterprise AI coding-agent QA and governance
 - Continuous SOC 2, ISO 27001, and FDA software audit automation
 
+## Usage
+
+```bash
+python3 -m ironrule.cli verify . --rules rules.json      # exit 1 if a BLOCK gate blocks
+python3 -m ironrule.cli verify . --pack fintech          # enterprise (IRONRULE_LICENSE_KEY)
+python3 -m ironrule.cli verify . --rules rules.json --export bundle.json
+python3 -m ironrule.cli bundle check bundle.json         # verify checksum anchor
+python3 -m evals.run_evals && python3 -m benchmarks.run_benchmarks
+```
+
+`pip install -e .` exposes the `ironrule` command.
+
 ## Key Docs
 - `PROJECT_SPEC.md`, `TASKS.md`, `AGENTS.md`, `CLAUDE.md`, `SECURITY.md`
 - `docs/MOAT.md`, `docs/THREAT_MODEL.md`, `docs/strategy/moat_register.yaml`

@@ -11,8 +11,17 @@ requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Justin Mafie" }]
 
+[project.scripts]
+ironrule = "ironrule.cli:main"
+
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.11"]
+
+[tool.setuptools]
+packages = ["src", "ee", "ironrule"]
+package-dir = {}
+[tool.setuptools.package-data]
+ee = ["rulepacks/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

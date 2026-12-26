@@ -1,0 +1,1 @@
+"""ironrule command-line package."""
