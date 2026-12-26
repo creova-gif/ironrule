@@ -19,6 +19,7 @@ import re
 from collections.abc import Iterable
 from pathlib import Path
 
+from src.native import native_scan
 from src.schemas import (
     Invariant,
     InvariantKind,
@@ -114,6 +115,7 @@ def evaluate_invariant(
     root: Path,
     *,
     exclude: Iterable[str] = (),
+    native: bool = False,
 ) -> tuple[Verdict, tuple[str, ...]]:
     """Run one invariant against a tree and return (verdict, evidence)."""
     if invariant.kind is InvariantKind.UNIT_TEST:
@@ -127,7 +129,9 @@ def evaluate_invariant(
     except re.error as exc:
         return Verdict.INCONCLUSIVE, (f"invalid expression: {exc}",)
 
-    hits = scan(pattern, root, exclude=exclude)
+    hits = native_scan(pattern, root, exclude=exclude) if native else None
+    if hits is None:
+        hits = scan(pattern, root, exclude=exclude)
 
     if spec.quantifier is Quantifier.NEVER:
         if hits:

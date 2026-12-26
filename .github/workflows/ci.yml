@@ -8,6 +8,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Build native scanner
+        run: cargo build --release --manifest-path rust/Cargo.toml
       - name: Run unit tests
         run: python3 -m unittest discover -s tests -v
       - name: Self-verify core against rules.json

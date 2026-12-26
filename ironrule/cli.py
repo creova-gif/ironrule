@@ -29,6 +29,7 @@ from ee.rulepacks import AVAILABLE_PACKS as EE_PACKS
 from ee.rulepacks import load_rulepack
 from src.audit import AuditLog
 from src.exports import export_records, load_bundle, save_bundle, verify_bundle
+from src.native import native_binary, native_requested
 from src.packs import AVAILABLE_PACKS as FREE_PACKS
 from src.packs import UnknownRulepack, load_pack
 from src.patch import verify_patch
@@ -94,6 +95,9 @@ def _parser() -> argparse.ArgumentParser:
     verify.add_argument("--exclude", metavar="GLOB", action="append",
                         default=[], help="skip files matching GLOB "
                         "(relative to the target tree); repeatable")
+    verify.add_argument("--native", action="store_true",
+                        help="use the native scanner (ironrule-scan) when "
+                        "available; falls back to the python runner")
     verify.add_argument("--baseline", metavar="DIR", type=Path,
                         help="pre-patch tree; compares verdicts and blocks regressions")
     verify.add_argument("--export", metavar="FILE", type=Path,
@@ -193,10 +197,16 @@ def _cmd_verify(args: argparse.Namespace) -> int:
         return _error(f"{exc}\n  set IRONRULE_LICENSE_KEY, or use --rules "
                       "with the open-source rule format")
     artifact_class = ArtifactClass(args.artifact_class)
+    native = args.native or native_requested()
+    if native and native_binary() is None:
+        print(f"{PROG}: warning: native scanner not found "
+              "(build rust/ or set IRONRULE_SCANNER); "
+              "using the python runner", file=sys.stderr)
+        native = False
     if args.baseline:
-        return _cmd_verify_patch(args, rules, artifact_class)
+        return _cmd_verify_patch(args, rules, artifact_class, native)
     report = verify_rules(rules, args.path, artifact_class=artifact_class,
-                          exclude=args.exclude)
+                          exclude=args.exclude, native=native)
     audit_ok = AuditLog(report.events).verify()
     if args.export:
         bundle = export_records(report.records())
@@ -226,13 +236,14 @@ def _cmd_verify(args: argparse.Namespace) -> int:
 
 
 def _cmd_verify_patch(args: argparse.Namespace, rules: list[Rule],
-                      artifact_class: ArtifactClass) -> int:
+                      artifact_class: ArtifactClass, native: bool) -> int:
     if not args.baseline.is_dir():
         return _error(f"{args.baseline} is not a directory.\n"
                       f"  example: {PROG} verify patched/ "
                       "--baseline original/ --rules rules.json")
     report = verify_patch(rules, args.baseline, args.path,
-                          artifact_class=artifact_class, exclude=args.exclude)
+                          artifact_class=artifact_class, exclude=args.exclude,
+                          native=native)
     audit_ok = (AuditLog(report.baseline.events).verify()
                 and AuditLog(report.current.events).verify())
     if args.export:

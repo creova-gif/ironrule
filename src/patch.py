@@ -81,15 +81,18 @@ def verify_patch(
     artifact_class: ArtifactClass = ArtifactClass.SYNTHETIC,
     verified_at: str | None = None,
     exclude: Iterable[str] = (),
+    native: bool = False,
 ) -> PatchReport:
     """Verify rules against baseline and patched trees and diff the verdicts."""
     rule_list = list(rules)
     baseline = verify_rules(rule_list, baseline_root,
                             artifact_class=artifact_class,
-                            verified_at=verified_at, exclude=exclude)
+                            verified_at=verified_at, exclude=exclude,
+                            native=native)
     current = verify_rules(rule_list, current_root,
                            artifact_class=artifact_class,
-                           verified_at=verified_at, exclude=exclude)
+                           verified_at=verified_at, exclude=exclude,
+                           native=native)
     base_by_spec = {r.spec_id: r for r in baseline.results}
     curr_by_spec = {r.spec_id: r for r in current.results}
     deltas = tuple(

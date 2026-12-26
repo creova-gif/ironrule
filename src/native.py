@@ -1,0 +1,79 @@
+"""Bridge to the optional native scanner (``rust/ironrule-scan``).
+
+The Rust binary performs the same tree scan as ``runner.scan`` but masks
+comments and string literals first, eliminating false positives inside
+dead text. It is an accelerator, never a requirement: when the binary is
+absent the Python regex path is used and results are unchanged.
+
+Resolution order for the binary: ``IRONRULE_SCANNER`` env var, then
+``ironrule-scan`` on PATH, then ``rust/target/release/ironrule-scan``
+relative to the repo root. Opt in per-run via ``verify --native`` or
+``IRONRULE_NATIVE=1``.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from collections.abc import Iterable
+from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def native_binary() -> Path | None:
+    """Locate the ironrule-scan binary, or None when unavailable."""
+    env = os.environ.get("IRONRULE_SCANNER", "").strip()
+    if env:
+        path = Path(env)
+        return path if path.is_file() else None
+    on_path = shutil.which("ironrule-scan")
+    if on_path:
+        return Path(on_path)
+    candidate = _REPO_ROOT / "rust" / "target" / "release" / "ironrule-scan"
+    return candidate if candidate.is_file() else None
+
+
+def native_requested() -> bool:
+    return os.environ.get("IRONRULE_NATIVE", "").strip().lower() in (
+        "1", "true", "yes", "on")
+
+
+def native_scan(
+    pattern: re.Pattern[str],
+    root: Path,
+    *,
+    exclude: Iterable[str] = (),
+) -> dict[Path, list[tuple[int, str]]] | None:
+    """Run the native scanner; None when the binary is unavailable.
+
+    Returns the same shape as ``runner.scan``:
+    {file: [(line_no, line_text), ...]} for files with hits.
+    """
+    binary = native_binary()
+    if binary is None:
+        return None
+    cmd = [str(binary), str(root), pattern.pattern]
+    for glob in exclude:
+        cmd += ["--exclude", glob]
+    try:
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=120, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0:
+        return None
+    hits: dict[Path, list[tuple[int, str]]] = {}
+    for line in proc.stdout.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        path = root / record["path"]
+        hits[path] = [(int(no), str(text)) for no, text in record["hits"]]
+    return hits
