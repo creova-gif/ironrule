@@ -13,5 +13,7 @@ All notable changes to `ironrule` are documented in this file.
 - Patch-equivalence verification (`src/patch.py`, `verify --baseline`): verifies rules over pre/post trees and gates on verdict regressions — the open-core "single-file patch checker" half of the legacy-repair wedge.
 - EVENTUALLY liveness checks: `PropertySpec.bound` (`within N` extracted by the compiler) and trace replay over `.jsonl`/`.ndjson` event logs; all three quantifiers now have real executors.
 - Self-verifying CI: `rules.json` at repo root holds ironrule's own rules (secrets, `eval()`, license-key boundary, docstrings); `.github/workflows/ci.yml` runs `verify src` on every push, regression-guarded by `tests/test_selfcheck.py`.
+- Built-in `baseline` rulepack (`src/packs.py` + `src/rulepacks/baseline.json`): free secrets/injection rules, no license needed; `--pack` resolves free packs first then licensed verticals, and bare `ironrule verify PATH` defaults to baseline.
+- `verify --exclude GLOB`: skip files by glob (relative to the target tree), repeatable — needed so specification data (rulepacks, rules files) inside a scanned tree doesn't self-flag.
 - Build-ready repository scaffolding: `pyproject.toml`, `CONTRIBUTING.md`, `CHANGELOG.md`, `Dockerfile`, `.dockerignore`, `.github/workflows/ci.yml`, `docs/adr/`, and unit-tested `src/core.py`.
 - Full governance & moat pack (`README.md`, `PROJECT_SPEC.md`, `TASKS.md`, `docs/MOAT.md`, `docs/THREAT_MODEL.md`, `docs/strategy/moat_register.yaml`, and `docs/word/ironrule-build-spec.docx`).

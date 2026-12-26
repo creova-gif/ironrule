@@ -14,7 +14,9 @@ spec's quantifier and scope:
 """
 from __future__ import annotations
 
+import fnmatch
 import re
+from collections.abc import Iterable
 from pathlib import Path
 
 from src.schemas import (
@@ -39,20 +41,29 @@ TRACE_EXTENSIONS = frozenset({".jsonl", ".ndjson"})
 _MAX_EVIDENCE = 50
 
 
-def trace_files(root: Path) -> list[Path]:
+def _excluded(path: Path, root: Path, exclude: Iterable[str]) -> bool:
+    """True when the path (relative to root) matches any exclude glob."""
+    rel = path.relative_to(root).as_posix()
+    return any(fnmatch.fnmatch(rel, glob) for glob in exclude)
+
+
+def trace_files(root: Path, *, exclude: Iterable[str] = ()) -> list[Path]:
     files = [
         path for path in root.rglob("*")
         if path.is_file()
         and path.suffix in TRACE_EXTENSIONS
         and not any(part in _SKIP_DIRS for part in path.parts)
+        and not _excluded(path, root, exclude)
     ]
     return sorted(files)
 
 
-def _iter_events(root: Path) -> list[tuple[str, str]]:
+def _iter_events(
+    root: Path, *, exclude: Iterable[str] = ()
+) -> list[tuple[str, str]]:
     """All trace events as (file:line, text), in deterministic order."""
     events: list[tuple[str, str]] = []
-    for path in trace_files(root):
+    for path in trace_files(root, exclude=exclude):
         try:
             lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError:
@@ -63,20 +74,26 @@ def _iter_events(root: Path) -> list[tuple[str, str]]:
     return events
 
 
-def scannable_files(root: Path) -> list[Path]:
+def scannable_files(root: Path, *, exclude: Iterable[str] = ()) -> list[Path]:
     files = [
         path for path in root.rglob("*")
         if path.is_file()
         and path.suffix in SCANNABLE_EXTENSIONS
         and not any(part in _SKIP_DIRS for part in path.parts)
+        and not _excluded(path, root, exclude)
     ]
     return sorted(files)
 
 
-def scan(pattern: re.Pattern[str], root: Path) -> dict[Path, list[tuple[int, str]]]:
+def scan(
+    pattern: re.Pattern[str],
+    root: Path,
+    *,
+    exclude: Iterable[str] = (),
+) -> dict[Path, list[tuple[int, str]]]:
     """Return {file: [(line_no, line_text), ...]} for every file with a hit."""
     hits: dict[Path, list[tuple[int, str]]] = {}
-    for path in scannable_files(root):
+    for path in scannable_files(root, exclude=exclude):
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
@@ -95,10 +112,12 @@ def evaluate_invariant(
     spec: PropertySpec,
     invariant: Invariant,
     root: Path,
+    *,
+    exclude: Iterable[str] = (),
 ) -> tuple[Verdict, tuple[str, ...]]:
     """Run one invariant against a tree and return (verdict, evidence)."""
     if invariant.kind is InvariantKind.UNIT_TEST:
-        return _evaluate_trace(spec, invariant, root)
+        return _evaluate_trace(spec, invariant, root, exclude=exclude)
     if invariant.kind not in (InvariantKind.LINT, InvariantKind.CONTRACT):
         return Verdict.INCONCLUSIVE, (f"{invariant.kind.value}: no static runner",)
     if not invariant.expression:
@@ -108,7 +127,7 @@ def evaluate_invariant(
     except re.error as exc:
         return Verdict.INCONCLUSIVE, (f"invalid expression: {exc}",)
 
-    hits = scan(pattern, root)
+    hits = scan(pattern, root, exclude=exclude)
 
     if spec.quantifier is Quantifier.NEVER:
         if hits:
@@ -123,7 +142,8 @@ def evaluate_invariant(
     if spec.quantifier is Quantifier.ALWAYS:
         if spec.scope is Scope.FILE:
             missing = [
-                str(p) for p in scannable_files(root) if p not in hits
+                str(p) for p in scannable_files(root, exclude=exclude)
+                if p not in hits
             ]
             if missing:
                 return Verdict.FAILED, tuple(
@@ -141,6 +161,8 @@ def _evaluate_trace(
     spec: PropertySpec,
     invariant: Invariant,
     root: Path,
+    *,
+    exclude: Iterable[str] = (),
 ) -> tuple[Verdict, tuple[str, ...]]:
     if spec.quantifier is not Quantifier.EVENTUALLY:
         return Verdict.INCONCLUSIVE, (
@@ -153,7 +175,7 @@ def _evaluate_trace(
     except re.error as exc:
         return Verdict.INCONCLUSIVE, (f"invalid expression: {exc}",)
 
-    events = _iter_events(root)
+    events = _iter_events(root, exclude=exclude)
     if not events:
         return Verdict.INCONCLUSIVE, (
             "no .jsonl/.ndjson trace files found",)

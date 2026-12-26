@@ -11,4 +11,4 @@ jobs:
       - name: Run unit tests
         run: python3 -m unittest discover -s tests -v
       - name: Self-verify core against rules.json
-        run: python3 -m ironrule.cli verify src --rules rules.json --artifact-class laboratory
+        run: python3 -m ironrule.cli verify src --rules rules.json --artifact-class laboratory --exclude 'rulepacks/*'

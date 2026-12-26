@@ -150,13 +150,14 @@ class VerificationEngine:
         invariants: tuple[Invariant, ...] | None = None,
         artifact_class: ArtifactClass = ArtifactClass.SYNTHETIC,
         checked_at: str | None = None,
+        exclude: Iterable[str] = (),
     ) -> CheckResult:
         """End-to-end: run a spec's invariants over a tree, record the verdict."""
         invs = invariants if invariants is not None else self.generate_invariants(spec)
         verdicts: list[Verdict] = []
         evidence: list[str] = []
         for invariant in invs:
-            verdict, ev = evaluate_invariant(spec, invariant, root)
+            verdict, ev = evaluate_invariant(spec, invariant, root, exclude=exclude)
             verdicts.append(verdict)
             evidence.extend(ev)
         return self.record_check(

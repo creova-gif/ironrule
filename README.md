@@ -20,6 +20,7 @@ Directly operationalizes the shift toward spec-first engineering (#27), routine 
 ## Usage
 
 ```bash
+python3 -m ironrule.cli verify .                        # built-in baseline pack (free)
 python3 -m ironrule.cli verify . --rules rules.json      # exit 1 if a BLOCK gate blocks
 python3 -m ironrule.cli verify . --pack fintech          # enterprise (IRONRULE_LICENSE_KEY)
 python3 -m ironrule.cli verify . --rules rules.json --export bundle.json
@@ -30,7 +31,7 @@ python3 -m evals.run_evals && python3 -m benchmarks.run_benchmarks
 
 `pip install -e .` exposes the `ironrule` command.
 
-Ironrule verifies itself: the committed `rules.json` holds the project's own rules (no secrets, no `eval()`, no `IRONRULE_LICENSE_KEY` in core, docstrings required), and CI runs `verify src` on every push. The rules file deliberately lives at the repo root — outside the scanned tree — since a rules file inside it would flag its own pattern literals.
+Ironrule verifies itself: the committed `rules.json` holds the project's own rules (no secrets, no `eval()`, no `IRONRULE_LICENSE_KEY` in core, docstrings required), and CI runs `verify src` on every push. The rules file deliberately lives at the repo root — outside the scanned tree — since a rules file inside it would flag its own pattern literals; the same reason CI passes `--exclude 'rulepacks/*'` (pack data is specification, not target code).
 
 ## Key Docs
 - `PROJECT_SPEC.md`, `TASKS.md`, `AGENTS.md`, `CLAUDE.md`, `SECURITY.md`

@@ -21,9 +21,12 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from ee.license_check import EnterpriseFeatureUnavailable
-from ee.rulepacks import AVAILABLE_PACKS, load_rulepack
+from ee.rulepacks import AVAILABLE_PACKS as EE_PACKS
+from ee.rulepacks import load_rulepack
 from src.audit import AuditLog
 from src.exports import export_records, load_bundle, save_bundle, verify_bundle
+from src.packs import AVAILABLE_PACKS as FREE_PACKS
+from src.packs import UnknownRulepack, load_pack
 from src.patch import verify_patch
 from src.schemas import (
     ArtifactClass,
@@ -40,10 +43,12 @@ EXIT_ERROR = 2
 
 _VERIFY_EPILOG = """\
 Examples:
+  ironrule verify .                                  # built-in baseline pack
   ironrule verify . --rules rules.json
   ironrule verify src/ --rules rules.json --json
   cat rules.json | ironrule verify . --rules -
-  ironrule verify . --pack fintech --export bundle.json
+  ironrule verify . --pack baseline                  # free pack
+  ironrule verify . --pack fintech --export bundle.json   # licensed pack
   ironrule verify patched/ --baseline original/ --rules rules.json
 
 Rules file: JSON array of {"title","body","source","severity","tags"?}
@@ -71,15 +76,20 @@ def _parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     verify.add_argument("path", type=Path, help="source tree to verify")
-    rules = verify.add_mutually_exclusive_group(required=True)
+    rules = verify.add_mutually_exclusive_group()
     rules.add_argument("--rules", metavar="FILE",
                        help="JSON rules file, or '-' for stdin")
     rules.add_argument("--pack", metavar="NAME",
-                       help=f"enterprise rulepack ({', '.join(AVAILABLE_PACKS)})")
+                       help=f"rulepack: free ({', '.join(FREE_PACKS)}) or "
+                            f"licensed ({', '.join(EE_PACKS)}); "
+                            "default: baseline")
     verify.add_argument("--artifact-class",
                         choices=[a.value for a in ArtifactClass],
                         default=ArtifactClass.SYNTHETIC.value,
                         help="provenance tag for results (default: synthetic)")
+    verify.add_argument("--exclude", metavar="GLOB", action="append",
+                        default=[], help="skip files matching GLOB "
+                        "(relative to the target tree); repeatable")
     verify.add_argument("--baseline", metavar="DIR", type=Path,
                         help="pre-patch tree; compares verdicts and blocks regressions")
     verify.add_argument("--export", metavar="FILE", type=Path,
@@ -130,6 +140,19 @@ def _load_rules(spec: str) -> list[Rule]:
     return rules
 
 
+def _load_pack(name: str) -> list[Rule]:
+    """Resolve a pack across the free tier first, then licensed ee packs."""
+    try:
+        return list(load_pack(name).rules)
+    except UnknownRulepack:
+        pass
+    if name not in EE_PACKS:
+        raise UnknownRulepack(
+            f"unknown pack {name!r}; free: {', '.join(FREE_PACKS)}; "
+            f"licensed: {', '.join(EE_PACKS)}")
+    return list(load_rulepack(name).rules)
+
+
 def _cmd_verify(args: argparse.Namespace) -> int:
     if not args.path.is_dir():
         return _error(f"{args.path} is not a directory.\n"
@@ -137,9 +160,13 @@ def _cmd_verify(args: argparse.Namespace) -> int:
     try:
         if args.rules:
             rules = _load_rules(args.rules)
+        elif args.pack:
+            rules = _load_pack(args.pack)
         else:
-            rules = list(load_rulepack(args.pack).rules)
-    except (OSError, json.JSONDecodeError, SchemaError) as exc:
+            rules = _load_pack("baseline")
+            print("verify: no --rules/--pack given, "
+                  "using built-in 'baseline' pack", file=sys.stderr)
+    except (OSError, json.JSONDecodeError, SchemaError, UnknownRulepack) as exc:
         return _error(str(exc))
     except EnterpriseFeatureUnavailable as exc:
         return _error(f"{exc}\n  set IRONRULE_LICENSE_KEY, or use --rules "
@@ -147,7 +174,8 @@ def _cmd_verify(args: argparse.Namespace) -> int:
     artifact_class = ArtifactClass(args.artifact_class)
     if args.baseline:
         return _cmd_verify_patch(args, rules, artifact_class)
-    report = verify_rules(rules, args.path, artifact_class=artifact_class)
+    report = verify_rules(rules, args.path, artifact_class=artifact_class,
+                          exclude=args.exclude)
     audit_ok = AuditLog(report.events).verify()
     if args.export:
         bundle = export_records(report.records())
@@ -183,7 +211,7 @@ def _cmd_verify_patch(args: argparse.Namespace, rules: list[Rule],
                       f"  example: {PROG} verify patched/ "
                       "--baseline original/ --rules rules.json")
     report = verify_patch(rules, args.baseline, args.path,
-                          artifact_class=artifact_class)
+                          artifact_class=artifact_class, exclude=args.exclude)
     audit_ok = (AuditLog(report.baseline.events).verify()
                 and AuditLog(report.current.events).verify())
     if args.export:
@@ -211,8 +239,10 @@ def _cmd_verify_patch(args: argparse.Namespace, rules: list[Rule],
 
 
 def _cmd_packs(_args: argparse.Namespace) -> int:
-    for name in AVAILABLE_PACKS:
-        print(name)
+    for name in FREE_PACKS:
+        print(f"{name} (free)")
+    for name in EE_PACKS:
+        print(f"{name} (licensed)")
     return 0
 
 

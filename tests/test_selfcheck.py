@@ -23,7 +23,9 @@ class TestSelfCheck(unittest.TestCase):
             )
             for r in raw
         ]
-        report = verify_rules(rules, ROOT / "src")
+        # rulepack data files are specifications — they legitimately
+        # contain pattern literals, so the self-check excludes them.
+        report = verify_rules(rules, ROOT / "src", exclude=("rulepacks/*",))
         self.assertFalse(report.blocked, "repo rules.json must hold over src/")
         self.assertEqual(len(report.results), len(rules))
 

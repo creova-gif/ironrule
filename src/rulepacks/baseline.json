@@ -1,0 +1,48 @@
+{
+  "name": "baseline",
+  "framework": "ironrule OSS baseline",
+  "rules": [
+    {
+      "title": "No private key material",
+      "body": "Private key blocks must never appear in the tree. Pattern: `-----BEGIN [A-Z ]*PRIVATE KEY`",
+      "source": "safety",
+      "severity": "critical",
+      "tags": ["secrets"]
+    },
+    {
+      "title": "No AWS access keys",
+      "body": "AWS access key IDs must never appear in the tree. Pattern: `AKIA[0-9A-Z]{16}`",
+      "source": "safety",
+      "severity": "critical",
+      "tags": ["secrets"]
+    },
+    {
+      "title": "No GitHub personal access tokens",
+      "body": "GitHub PATs must never appear in the tree. Pattern: `ghp_[A-Za-z0-9]{36}`",
+      "source": "safety",
+      "severity": "critical",
+      "tags": ["secrets"]
+    },
+    {
+      "title": "No Slack tokens",
+      "body": "Slack tokens must never appear in the tree. Pattern: `xox[baprs]-[A-Za-z0-9-]{10,}`",
+      "source": "safety",
+      "severity": "critical",
+      "tags": ["secrets"]
+    },
+    {
+      "title": "No eval()",
+      "body": "eval() should never be invoked. Pattern: `\\beval\\(`",
+      "source": "safety",
+      "severity": "warning",
+      "tags": ["injection"]
+    },
+    {
+      "title": "No os.system()",
+      "body": "os.system() should never be invoked. Pattern: `\\bos\\.system\\(`",
+      "source": "safety",
+      "severity": "warning",
+      "tags": ["injection"]
+    }
+  ]
+}
