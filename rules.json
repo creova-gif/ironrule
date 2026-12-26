@@ -1,0 +1,30 @@
+[
+  {
+    "title": "No private keys in core",
+    "body": "Private keys must never appear in core code. Pattern: `PRIVATE KEY`",
+    "source": "safety",
+    "severity": "critical",
+    "tags": ["self-check"]
+  },
+  {
+    "title": "No eval() in core",
+    "body": "eval() must never be invoked in core code. Pattern: `\\beval\\(`",
+    "source": "safety",
+    "severity": "critical",
+    "tags": ["self-check"]
+  },
+  {
+    "title": "License key never referenced in core",
+    "body": "IRONRULE_LICENSE_KEY must never appear in src/; licensing lives in ee/. Pattern: `IRONRULE_LICENSE_KEY`",
+    "source": "compliance",
+    "severity": "critical",
+    "tags": ["self-check", "boundary"]
+  },
+  {
+    "title": "Module docstrings required",
+    "body": "Every file must contain a module docstring. Pattern: `\"\"\"`",
+    "source": "product",
+    "severity": "warning",
+    "tags": ["self-check"]
+  }
+]

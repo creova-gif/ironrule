@@ -10,3 +10,5 @@ jobs:
           python-version: "3.12"
       - name: Run unit tests
         run: python3 -m unittest discover -s tests -v
+      - name: Self-verify core against rules.json
+        run: python3 -m ironrule.cli verify src --rules rules.json --artifact-class laboratory

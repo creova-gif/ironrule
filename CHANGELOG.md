@@ -12,5 +12,6 @@ All notable changes to `ironrule` are documented in this file.
 - `ironrule` CLI (`ironrule/cli.py` — outside `src/` to preserve the core/ee boundary): `verify`, `packs`, `bundle check` with JSON output, stdin rules, bundle export, and gate exit codes.
 - Patch-equivalence verification (`src/patch.py`, `verify --baseline`): verifies rules over pre/post trees and gates on verdict regressions — the open-core "single-file patch checker" half of the legacy-repair wedge.
 - EVENTUALLY liveness checks: `PropertySpec.bound` (`within N` extracted by the compiler) and trace replay over `.jsonl`/`.ndjson` event logs; all three quantifiers now have real executors.
+- Self-verifying CI: `rules.json` at repo root holds ironrule's own rules (secrets, `eval()`, license-key boundary, docstrings); `.github/workflows/ci.yml` runs `verify src` on every push, regression-guarded by `tests/test_selfcheck.py`.
 - Build-ready repository scaffolding: `pyproject.toml`, `CONTRIBUTING.md`, `CHANGELOG.md`, `Dockerfile`, `.dockerignore`, `.github/workflows/ci.yml`, `docs/adr/`, and unit-tested `src/core.py`.
 - Full governance & moat pack (`README.md`, `PROJECT_SPEC.md`, `TASKS.md`, `docs/MOAT.md`, `docs/THREAT_MODEL.md`, `docs/strategy/moat_register.yaml`, and `docs/word/ironrule-build-spec.docx`).
