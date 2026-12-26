@@ -1,0 +1,27 @@
+{
+  "name": "medtech",
+  "framework": "FDA 21 CFR 820 / HIPAA",
+  "rules": [
+    {
+      "title": "PHI never in plain logs",
+      "body": "Protected health information must never be logged. Pattern: `phi|patient_id|mrn`",
+      "source": "compliance",
+      "severity": "critical",
+      "tags": ["hipaa-164.312"]
+    },
+    {
+      "title": "Every file carries risk-control trace",
+      "body": "Every file must cite its risk control per IEC 62304 traceability. Pattern: `RISK-|HAZ-`",
+      "source": "compliance",
+      "severity": "warning",
+      "tags": ["iec-62304-5.1"]
+    },
+    {
+      "title": "Dose check always present",
+      "body": "Dosage paths must always call the safety check. Pattern: `check_dose_safety\\(`",
+      "source": "safety",
+      "severity": "critical",
+      "tags": ["fda-srs"]
+    }
+  ]
+}

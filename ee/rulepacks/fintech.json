@@ -1,0 +1,27 @@
+{
+  "name": "fintech",
+  "framework": "PCI-DSS / SOX",
+  "rules": [
+    {
+      "title": "PAN never logged",
+      "body": "Primary account numbers must never appear in logs. Pattern: `\\b4[0-9]{12,15}\\b|pan|cvv`",
+      "source": "compliance",
+      "severity": "critical",
+      "tags": ["pci-dss-3.4"]
+    },
+    {
+      "title": "Changes carry audit trail",
+      "body": "Every file must reference a change ticket under SOX. Pattern: `TICKET-|CHG-`",
+      "source": "compliance",
+      "severity": "warning",
+      "tags": ["sox-itgc"]
+    },
+    {
+      "title": "No eval on financial input",
+      "body": "eval() must never run on transaction data. Pattern: `\\beval\\(`",
+      "source": "safety",
+      "severity": "critical",
+      "tags": ["pci-dss-6.5"]
+    }
+  ]
+}

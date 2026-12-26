@@ -1,0 +1,27 @@
+{
+  "name": "safety_critical",
+  "framework": "DO-178C / MISRA",
+  "rules": [
+    {
+      "title": "No dynamic allocation in flight path",
+      "body": "Dynamic allocation must never appear in certified code. Pattern: `\\bmalloc\\(|\\bnew\\b|alloc\\(`",
+      "source": "safety",
+      "severity": "critical",
+      "tags": ["do-178c-oal"]
+    },
+    {
+      "title": "No unbounded recursion",
+      "body": "Recursion must never appear in safety-critical routines. Pattern: `\\brecursive\\b|self_call`",
+      "source": "safety",
+      "severity": "critical",
+      "tags": ["misra-17.2"]
+    },
+    {
+      "title": "Watchdog kick always present",
+      "body": "The main loop must always kick the watchdog. Pattern: `watchdog_kick\\(`",
+      "source": "product",
+      "severity": "critical",
+      "tags": ["do-178c-ver"]
+    }
+  ]
+}
