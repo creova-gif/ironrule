@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from ironrule.cli import EXIT_BLOCKED, main
-from src.native import native_binary, native_scan
+from src.native import diff_binary, native_binary, native_diff, native_scan
 from src.runner import evaluate_invariant, scan
 from src.schemas import (
     Invariant,
@@ -108,6 +108,67 @@ class TestNativeScan(unittest.TestCase):
                 "KEY = 'ghp_0123456789abcdefghijklmnopqrstuvwxyz'\n")
             code, _, _ = run_cli(["verify", str(root), "--native"])
         self.assertEqual(code, EXIT_BLOCKED)
+
+
+class TestNativeDiff(unittest.TestCase):
+    def setUp(self):
+        if diff_binary() is None:
+            self.skipTest("ironrule-diff binary not built")
+
+    def _trees(self):
+        tmp = tempfile.TemporaryDirectory()
+        root = Path(tmp.name)
+        base, curr = root / "base", root / "curr"
+        base.mkdir(); curr.mkdir()
+        (base / "calc.py").write_text(
+            "def add(a, b):\n    return a + b\n")
+        (curr / "calc.py").write_text(
+            "def add(a, b):\n    return a * b\n"
+            "def mul(x, y):\n    return x * y\n")
+        return tmp, base, curr
+
+    def test_construct_level_diff(self):
+        tmp, base, curr = self._trees()
+        with tmp:
+            report = native_diff(base, curr)
+        self.assertIsNotNone(report)
+        s = report["summary"]
+        self.assertEqual(s["constructs"]["added"], 1)
+        self.assertEqual(s["constructs"]["body_changed"], 1)
+        names = [ch["name"] for f in report["files"]
+                 for ch in f.get("changes", [])]
+        self.assertIn("mul", names)
+
+    def test_identical_trees(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "x.py").write_text("def f():\n    return 1\n")
+            report = native_diff(root, root)
+        self.assertEqual(report["summary"]["identical"], 1)
+
+    def test_comments_only_status(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            b, c = Path(tmp) / "b", Path(tmp) / "c"
+            b.mkdir(); c.mkdir()
+            (b / "m.py").write_text("x = 1\n# old\n")
+            (c / "m.py").write_text("x = 1\n# new\n")
+            report = native_diff(b, c)
+        self.assertEqual(report["summary"]["comments_only"], 1)
+        self.assertEqual(report["files"][0]["status"], "comments_only")
+
+    def test_cli_diff_exits_1_on_changes(self):
+        tmp, base, curr = self._trees()
+        with tmp:
+            code, out, _ = run_cli(["diff", str(base), str(curr)])
+        self.assertEqual(code, EXIT_BLOCKED)
+        self.assertIn("mul", out)
+
+    def test_cli_diff_exits_0_identical(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "x.py").write_text("x = 1\n")
+            code, _, _ = run_cli(["diff", str(root), str(root)])
+        self.assertEqual(code, 0)
 
 
 class TestNativeFallback(unittest.TestCase):

@@ -27,6 +27,7 @@ python3 -m ironrule.cli verify . --rules rules.json --export bundle.json
 python3 -m ironrule.cli bundle check bundle.json         # verify checksum anchor
 python3 -m ironrule.cli verify patched/ --baseline original/ --rules rules.json   # patch gate
 python3 -m ironrule.cli verify . --rules rules.json --native   # rust scanner (cargo build --release --manifest-path rust/Cargo.toml)
+python3 -m ironrule.cli diff original/ patched/                # structural construct-level diff
 python3 -m evals.run_evals && python3 -m benchmarks.run_benchmarks
 ```
 

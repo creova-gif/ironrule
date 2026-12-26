@@ -23,17 +23,26 @@ from pathlib import Path
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
-def native_binary() -> Path | None:
-    """Locate the ironrule-scan binary, or None when unavailable."""
-    env = os.environ.get("IRONRULE_SCANNER", "").strip()
+def _resolve(name: str, env_var: str) -> Path | None:
+    env = os.environ.get(env_var, "").strip()
     if env:
         path = Path(env)
         return path if path.is_file() else None
-    on_path = shutil.which("ironrule-scan")
+    on_path = shutil.which(name)
     if on_path:
         return Path(on_path)
-    candidate = _REPO_ROOT / "rust" / "target" / "release" / "ironrule-scan"
+    candidate = _REPO_ROOT / "rust" / "target" / "release" / name
     return candidate if candidate.is_file() else None
+
+
+def native_binary() -> Path | None:
+    """Locate the ironrule-scan binary, or None when unavailable."""
+    return _resolve("ironrule-scan", "IRONRULE_SCANNER")
+
+
+def diff_binary() -> Path | None:
+    """Locate the ironrule-diff binary, or None when unavailable."""
+    return _resolve("ironrule-diff", "IRONRULE_DIFF")
 
 
 def native_requested() -> bool:
@@ -77,3 +86,26 @@ def native_scan(
         path = root / record["path"]
         hits[path] = [(int(no), str(text)) for no, text in record["hits"]]
     return hits
+
+
+def native_diff(baseline: Path, current: Path) -> dict | None:
+    """Run the structural differ; None when the binary is unavailable.
+
+    Returns the parsed JSON document: {"files": [...], "summary": {...}}.
+    """
+    binary = diff_binary()
+    if binary is None:
+        return None
+    try:
+        proc = subprocess.run(
+            [str(binary), str(baseline), str(current)],
+            capture_output=True, text=True, timeout=120, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode not in (0, 1):
+        return None
+    try:
+        report: dict = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        return None
+    return report

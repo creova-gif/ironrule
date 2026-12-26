@@ -29,7 +29,7 @@ from ee.rulepacks import AVAILABLE_PACKS as EE_PACKS
 from ee.rulepacks import load_rulepack
 from src.audit import AuditLog
 from src.exports import export_records, load_bundle, save_bundle, verify_bundle
-from src.native import native_binary, native_requested
+from src.native import diff_binary, native_binary, native_diff, native_requested
 from src.packs import AVAILABLE_PACKS as FREE_PACKS
 from src.packs import UnknownRulepack, load_pack
 from src.patch import verify_patch
@@ -134,6 +134,15 @@ def _parser() -> argparse.ArgumentParser:
                           "rulepack:*,drift-monitoring,evidence-packs (mint)")
     license_.add_argument("--expires",
                           help="expiry date YYYY-MM-DD (mint)")
+
+    diff = sub.add_parser(
+        "diff", help="structural diff between two trees (native binary)",
+        epilog="Examples:\n  ironrule diff original/ patched/ --json\n",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    diff.add_argument("baseline", type=Path, help="baseline tree")
+    diff.add_argument("current", type=Path, help="patched tree")
+    diff.add_argument("--json", action="store_true",
+                      help="emit the raw JSON diff document")
     return parser
 
 
@@ -319,6 +328,35 @@ def _cmd_license(args: argparse.Namespace) -> int:
     return 0 if info.valid else EXIT_BLOCKED
 
 
+def _cmd_diff(args: argparse.Namespace) -> int:
+    for tree in (args.baseline, args.current):
+        if not tree.is_dir():
+            return _error(f"{tree} is not a directory.")
+    if diff_binary() is None:
+        return _error("ironrule-diff not found; build it with "
+                      "cargo build --release --manifest-path rust/Cargo.toml")
+    report = native_diff(args.baseline, args.current)
+    if report is None:
+        return _error("ironrule-diff produced no usable output")
+    s = report["summary"]
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        print(f"diff: {s['added']} added, {s['removed']} removed, "
+              f"{s['modified']} modified, {s['comments_only']} comments-only, "
+              f"{s['identical']} identical")
+        c = s["constructs"]
+        print(f"constructs: +{c['added']} -{c['removed']} "
+              f"sig~{c['signature_changed']} body~{c['body_changed']}")
+        for f in report["files"]:
+            print(f"  {f['status']:>13} {f['path']}")
+            for ch in f.get("changes", []):
+                print(f"      {ch['change']:>9} {ch['kind']} {ch['name']}")
+    changed = (s["added"] + s["removed"] + s["modified"]
+               + s["comments_only"])
+    return EXIT_BLOCKED if changed else 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.version:
@@ -333,6 +371,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_bundle(args)
         case "license":
             return _cmd_license(args)
+        case "diff":
+            return _cmd_diff(args)
         case None:
             _parser().print_help()
             return EXIT_ERROR
