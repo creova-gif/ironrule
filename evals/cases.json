@@ -1,0 +1,57 @@
+[
+  {
+    "id": "pii-never-logged",
+    "rule": {
+      "title": "PII never logged",
+      "body": "User PII must never appear in application logs. Pattern: `pii|ssn|password`",
+      "source": "compliance",
+      "severity": "critical",
+      "tags": ["soc2"]
+    },
+    "files": {
+      "src/app.py": "import logging\nlogging.info('user ssn=%s', ssn)\n",
+      "src/ok.py": "import logging\nlogging.info('hello')\n"
+    },
+    "expected_verdict": "violated"
+  },
+  {
+    "id": "license-header-required",
+    "rule": {
+      "title": "License header required",
+      "body": "Every file must contain a `Copyright` header.",
+      "source": "compliance",
+      "severity": "warning"
+    },
+    "files": {
+      "a.py": "# Copyright 2026\nx = 1\n",
+      "b.py": "y = 2\n"
+    },
+    "expected_verdict": "failed"
+  },
+  {
+    "id": "no-eval-clean-tree",
+    "rule": {
+      "title": "eval() must never be used",
+      "body": "eval() must never be invoked. Pattern: `\\beval\\(`",
+      "source": "safety",
+      "severity": "critical"
+    },
+    "files": {
+      "safe.py": "def add(a, b):\n    return a + b\n"
+    },
+    "expected_verdict": "passed"
+  },
+  {
+    "id": "liveness-unprovable",
+    "rule": {
+      "title": "Retry eventually succeeds",
+      "body": "A failed request eventually completes within 3 retries.",
+      "source": "product",
+      "severity": "info"
+    },
+    "files": {
+      "client.py": "def request():\n    return 200\n"
+    },
+    "expected_verdict": "inconclusive"
+  }
+]

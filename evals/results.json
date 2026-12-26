@@ -1,0 +1,54 @@
+{
+  "accuracy": 1.0,
+  "artifact_class": "synthetic",
+  "cases": 4,
+  "correct": 4,
+  "details": [
+    {
+      "actual": "violated",
+      "assumptions": [
+        "quantifier=never via 'never'",
+        "scope defaulted to repo",
+        "predicate extracted from backticked pattern"
+      ],
+      "correct": true,
+      "expected": "violated",
+      "id": "pii-never-logged"
+    },
+    {
+      "actual": "failed",
+      "assumptions": [
+        "quantifier=always via 'must'",
+        "scope=file via 'Every file'",
+        "predicate extracted from backticked pattern"
+      ],
+      "correct": true,
+      "expected": "failed",
+      "id": "license-header-required"
+    },
+    {
+      "actual": "passed",
+      "assumptions": [
+        "quantifier=never via 'never'",
+        "scope defaulted to repo",
+        "predicate extracted from backticked pattern"
+      ],
+      "correct": true,
+      "expected": "passed",
+      "id": "no-eval-clean-tree"
+    },
+    {
+      "actual": "inconclusive",
+      "assumptions": [
+        "quantifier=eventually via 'eventually'",
+        "scope defaulted to repo",
+        "no backticked predicate; manual authoring required"
+      ],
+      "correct": true,
+      "expected": "inconclusive",
+      "id": "liveness-unprovable"
+    }
+  ],
+  "evaluated_at": "2026-01-01T00:00:00+00:00",
+  "schema": "ironrule.eval_report/1.0"
+}

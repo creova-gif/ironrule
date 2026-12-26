@@ -1,0 +1,15 @@
+{
+  "artifact_class": "synthetic",
+  "benchmark": "lint_scan",
+  "corpus": {
+    "files": 200,
+    "lines": 20000,
+    "seed": 0
+  },
+  "elapsed_ms": 28.773,
+  "files_with_hits": 8,
+  "pattern": "password|ssn|api_key",
+  "scanned_files": 200,
+  "schema": "ironrule.benchmark/1.0",
+  "total_hits": 8
+}

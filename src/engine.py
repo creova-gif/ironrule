@@ -8,9 +8,12 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from src.audit import AuditLog
+from src.compiler import Compilation, compile_rule_text
+from src.runner import evaluate_invariant
 from src.schemas import (
     ArtifactClass,
     CheckResult,
@@ -86,6 +89,12 @@ class VerificationEngine:
         self._audit("spec.compiled", spec.to_dict())
         return spec
 
+    def compile_auto(self, rule: Rule) -> Compilation:
+        """Heuristically compile a written rule (see src/compiler.py)."""
+        compilation = compile_rule_text(rule)
+        self._audit("spec.compiled", compilation.spec.to_dict())
+        return compilation
+
     def generate_invariants(self, spec: PropertySpec) -> tuple[Invariant, ...]:
         kind = DEFAULT_INVARIANT_KIND[spec.quantifier]
         invariant = Invariant.create(
@@ -130,3 +139,28 @@ class VerificationEngine:
         )
         self._audit("check.completed", result.to_dict())
         return result
+
+    def run_spec(
+        self,
+        spec: PropertySpec,
+        root: Path,
+        *,
+        invariants: tuple[Invariant, ...] | None = None,
+        artifact_class: ArtifactClass = ArtifactClass.SYNTHETIC,
+        checked_at: str | None = None,
+    ) -> CheckResult:
+        """End-to-end: run a spec's invariants over a tree, record the verdict."""
+        invs = invariants if invariants is not None else self.generate_invariants(spec)
+        verdicts: list[Verdict] = []
+        evidence: list[str] = []
+        for invariant in invs:
+            verdict, ev = evaluate_invariant(spec, invariant, root)
+            verdicts.append(verdict)
+            evidence.extend(ev)
+        return self.record_check(
+            spec,
+            verdicts,
+            evidence=tuple(evidence),
+            artifact_class=artifact_class,
+            checked_at=checked_at,
+        )
