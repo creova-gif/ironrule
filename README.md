@@ -24,6 +24,7 @@ python3 -m ironrule.cli verify .                        # built-in baseline pack
 python3 -m ironrule.cli verify . --rules rules.json      # exit 1 if a BLOCK gate blocks
 python3 -m ironrule.cli verify . --pack fintech          # enterprise (IRONRULE_LICENSE_KEY)
 python3 -m ironrule.cli verify . --rules rules.json --export bundle.json
+python3 -m ironrule.cli verify . --rules rules.json --sarif results.sarif   # code-scanning annotations
 python3 -m ironrule.cli bundle check bundle.json         # verify checksum anchor
 python3 -m ironrule.cli verify patched/ --baseline original/ --rules rules.json   # patch gate
 python3 -m ironrule.cli verify . --baseline HEAD --diff        # patch gate vs committed state
@@ -46,6 +47,7 @@ The composite action at the repo root gates PRs with one step:
     rules: rules.json          # or `pack: baseline` (free) / `pack: fintech`
     exclude: 'rulepacks/*'
     # baseline: origin/main            # patch gate: directory or git ref
+    # sarif: ironrule.sarif            # SARIF for codeql-action/upload-sarif
     # diff: 'true'                       # structural construct evidence
     # native: 'true'                     # build rust scanner + differ (needs cargo)
     # license-key: ${{ secrets.IRONRULE_LICENSE_KEY }}

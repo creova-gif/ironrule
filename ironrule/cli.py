@@ -34,6 +34,7 @@ from src.packs import AVAILABLE_PACKS as FREE_PACKS
 from src.packs import UnknownRulepack, load_pack
 from src.patch import verify_patch
 from src.refs import RefResolutionError, materialize_tree
+from src.sarif import sarif_document
 from src.schemas import (
     ArtifactClass,
     Rule,
@@ -109,6 +110,9 @@ def _parser() -> argparse.ArgumentParser:
                         "diff (construct-level changes) to the report")
     verify.add_argument("--export", metavar="FILE", type=Path,
                         help="write a checksum-verified export bundle of all records")
+    verify.add_argument("--sarif", metavar="FILE", type=Path,
+                        help="write SARIF 2.1.0 results for CI code-scanning "
+                        "integrations (non-passed verdicts become results)")
     verify.add_argument("--json", action="store_true",
                         help="emit a machine-readable JSON summary")
 
@@ -229,6 +233,14 @@ def _cmd_verify(args: argparse.Namespace) -> int:
     if args.export:
         bundle = export_records(report.records())
         save_bundle(bundle, args.export)
+    if args.sarif:
+        exit_code = EXIT_BLOCKED if report.blocked else 0
+        args.sarif.write_text(
+            json.dumps(
+                sarif_document(report, rules, tool_version=_version(),
+                               exit_code=exit_code),
+                indent=2),
+            encoding="utf-8")
     summary = report.summary()
     if args.json:
         print(json.dumps({**summary, "audit_verified": audit_ok},
@@ -250,6 +262,8 @@ def _cmd_verify(args: argparse.Namespace) -> int:
               f"chain {'verified' if audit_ok else 'BROKEN'}")
         if args.export:
             print(f"export: {args.export}")
+        if args.sarif:
+            print(f"sarif: {args.sarif}")
     return EXIT_BLOCKED if report.blocked else 0
 
 
@@ -279,6 +293,14 @@ def _cmd_verify_patch(args: argparse.Namespace, rules: list[Rule],
                 and AuditLog(report.current.events).verify())
     if args.export:
         save_bundle(export_records(report.records()), args.export)
+    if args.sarif:
+        exit_code = EXIT_BLOCKED if report.blocked else 0
+        args.sarif.write_text(
+            json.dumps(
+                sarif_document(report.current, rules,
+                               tool_version=_version(), exit_code=exit_code),
+                indent=2),
+            encoding="utf-8")
     summary = report.summary()
     if args.json:
         print(json.dumps({**summary, "audit_verified": audit_ok},
@@ -305,6 +327,8 @@ def _cmd_verify_patch(args: argparse.Namespace, rules: list[Rule],
               f"chain {'verified' if audit_ok else 'BROKEN'}")
         if args.export:
             print(f"export: {args.export}")
+        if args.sarif:
+            print(f"sarif: {args.sarif}")
     return EXIT_BLOCKED if report.blocked else 0
 
 

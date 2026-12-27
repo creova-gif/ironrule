@@ -19,4 +19,10 @@ jobs:
           baseline: origin/${{ github.base_ref }}
           diff: 'true'                      # construct-level change evidence
           native: 'true'                    # comment-masked scanner
+          sarif: ironrule.sarif             # annotations for code scanning
           license-key: ${{ secrets.IRONRULE_LICENSE_KEY }}
+      # Surface violations as PR annotations (needs security-events: write):
+      # - uses: github/codeql-action/upload-sarif@v3
+      #   if: always()
+      #   with:
+      #     sarif_file: ironrule.sarif

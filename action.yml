@@ -40,6 +40,10 @@ inputs:
     description: Write a checksum-verified export bundle to this path
     required: false
     default: ""
+  sarif:
+    description: Write SARIF 2.1.0 results to this path (upload with github/codeql-action/upload-sarif)
+    required: false
+    default: ""
   license-key:
     description: Signed license key for /ee features (use a secret!)
     required: false
@@ -83,6 +87,7 @@ runs:
         if [ "${{ inputs.native }}" = "true" ]; then args+=(--native); fi
         if [ -n "${{ inputs.artifact-class }}" ]; then args+=(--artifact-class "${{ inputs.artifact-class }}"); fi
         if [ -n "${{ inputs.export }}" ]; then args+=(--export "${{ inputs.export }}"); fi
+        if [ -n "${{ inputs.sarif }}" ]; then args+=(--sarif "${{ inputs.sarif }}"); fi
         if [ -n "${{ inputs.exclude }}" ]; then
           IFS=',' read -ra globs <<< "${{ inputs.exclude }}"
           for g in "${globs[@]}"; do args+=(--exclude "$g"); done
