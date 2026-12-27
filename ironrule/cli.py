@@ -5,9 +5,12 @@ The app shell sits outside ``src/`` so the core-runtime boundary
 CLI can reach both layers.
 
 Subcommands:
-  verify   Run rules over a source tree; exit 1 when a BLOCK gate blocks.
-  packs    List enterprise vertical rulepacks.
-  bundle   Check an export bundle's checksum.
+  verify    Run rules over a source tree; exit 1 when a BLOCK gate blocks.
+  diff      Structural construct diff between two trees (native binary).
+  packs     List enterprise vertical rulepacks.
+  bundle    Check an export bundle's checksum.
+  license   Mint and inspect signed license keys.
+  init      Scaffold rules.json and a CI gate workflow.
 
 Exit codes: 0 ok / pass, 1 blocked / failed check, 2 usage or IO error.
 """
@@ -156,7 +159,76 @@ def _parser() -> argparse.ArgumentParser:
     diff.add_argument("current", help="patched tree: directory or git ref")
     diff.add_argument("--json", action="store_true",
                       help="emit the raw JSON diff document")
+
+    init = sub.add_parser(
+        "init", help="scaffold rules.json and a CI gate workflow",
+        epilog="Examples:\n"
+               "  ironrule init\n"
+               "  ironrule init --workflow\n",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    init.add_argument("--dir", metavar="DIR", type=Path, default=Path("."),
+                      help="target directory (default: current)")
+    init.add_argument("--workflow", action="store_true",
+                      help="also write .github/workflows/ironrule.yml")
+    init.add_argument("--force", action="store_true",
+                      help="overwrite existing files")
     return parser
+
+
+_STARTER_RULES = [
+    {
+        "title": "No private keys",
+        "body": "Private keys must never be committed. Pattern: `PRIVATE KEY`",
+        "source": "safety",
+        "severity": "critical",
+        "tags": ["secrets"],
+    },
+    {
+        "title": "No eval()",
+        "body": "eval() must never be invoked. Pattern: `\\beval\\(`",
+        "source": "safety",
+        "severity": "critical",
+        "tags": ["injection"],
+    },
+    {
+        "title": "No GitHub tokens",
+        "body": "Personal access tokens must never be committed. "
+                "Pattern: `ghp_[A-Za-z0-9]{36}`",
+        "source": "safety",
+        "severity": "critical",
+        "tags": ["secrets"],
+    },
+    {
+        "title": "Module docstrings required",
+        "body": "Every file should carry a docstring. Pattern: `\"\"\"`",
+        "source": "product",
+        "severity": "warning",
+        "tags": ["style"],
+    },
+]
+
+_STARTER_WORKFLOW = """\
+name: ironrule
+on: [push, pull_request]
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0            # needed for --baseline origin/<base>
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install ironrule
+        run: pip install "git+https://github.com/<owner>/ironrule.git@<ref>"
+      - name: ironrule gate
+        run: ironrule verify . --rules rules.json --artifact-class production
+      # Patch gate on PRs — blocks verdict regressions vs the base branch:
+      # - name: ironrule patch gate
+      #   if: github.event_name == 'pull_request'
+      #   run: ironrule verify . --rules rules.json --baseline "origin/${{ github.base_ref }}" --artifact-class production
+"""
 
 
 def _error(message: str) -> int:
@@ -225,10 +297,21 @@ def _cmd_verify(args: argparse.Namespace) -> int:
               "(build rust/ or set IRONRULE_SCANNER); "
               "using the python runner", file=sys.stderr)
         native = False
+    exclude = list(args.exclude)
+    if args.rules and args.rules != "-":
+        try:
+            rel = (Path(args.rules).resolve()
+                   .relative_to(args.path.resolve()))
+        except ValueError:
+            rel = None
+        if rel is not None:
+            exclude.append(rel.as_posix())
+            print(f"{PROG}: rules file {rel} is inside the target tree; "
+                  "excluding it from the scan", file=sys.stderr)
     if args.baseline:
-        return _cmd_verify_patch(args, rules, artifact_class, native)
+        return _cmd_verify_patch(args, rules, artifact_class, native, exclude)
     report = verify_rules(rules, args.path, artifact_class=artifact_class,
-                          exclude=args.exclude, native=native)
+                          exclude=exclude, native=native)
     audit_ok = AuditLog(report.events).verify()
     if args.export:
         bundle = export_records(report.records())
@@ -268,7 +351,8 @@ def _cmd_verify(args: argparse.Namespace) -> int:
 
 
 def _cmd_verify_patch(args: argparse.Namespace, rules: list[Rule],
-                      artifact_class: ArtifactClass, native: bool) -> int:
+                      artifact_class: ArtifactClass, native: bool,
+                      exclude: list[str]) -> int:
     structural = args.diff
     if structural and diff_binary() is None:
         print(f"{PROG}: warning: ironrule-diff not found "
@@ -283,7 +367,7 @@ def _cmd_verify_patch(args: argparse.Namespace, rules: list[Rule],
                       file=sys.stderr)
             report = verify_patch(
                 rules, baseline_root, args.path,
-                artifact_class=artifact_class, exclude=args.exclude,
+                artifact_class=artifact_class, exclude=exclude,
                 native=native, structural=structural)
     except RefResolutionError as exc:
         return _error(f"{exc}\n  example: {PROG} verify patched/ "
@@ -330,6 +414,37 @@ def _cmd_verify_patch(args: argparse.Namespace, rules: list[Rule],
         if args.sarif:
             print(f"sarif: {args.sarif}")
     return EXIT_BLOCKED if report.blocked else 0
+
+
+def _write_scaffold(path: Path, content: str, force: bool) -> str:
+    if path.exists() and not force:
+        raise FileExistsError(str(path))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+    return str(path)
+
+
+def _cmd_init(args: argparse.Namespace) -> int:
+    if not args.dir.is_dir():
+        return _error(f"{args.dir} is not a directory.")
+    written = []
+    try:
+        written.append(_write_scaffold(
+            args.dir / "rules.json",
+            json.dumps(_STARTER_RULES, indent=2) + "\n",
+            args.force))
+        if args.workflow:
+            written.append(_write_scaffold(
+                args.dir / ".github" / "workflows" / "ironrule.yml",
+                _STARTER_WORKFLOW, args.force))
+    except FileExistsError as exc:
+        return _error(f"{exc} already exists; pass --force to overwrite")
+    except OSError as exc:
+        return _error(str(exc))
+    for path in written:
+        print(f"wrote {path}")
+    print(f"next: {PROG} verify . --rules rules.json")
+    return 0
 
 
 def _cmd_packs(_args: argparse.Namespace) -> int:
@@ -433,6 +548,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_license(args)
         case "diff":
             return _cmd_diff(args)
+        case "init":
+            return _cmd_init(args)
         case None:
             _parser().print_help()
             return EXIT_ERROR
