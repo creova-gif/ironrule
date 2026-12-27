@@ -51,6 +51,8 @@ The composite action at the repo root gates PRs with one step:
 
 The action installs ironrule from the pinned ref, optionally builds the Rust binaries, and fails the job on a blocked gate. Ironrule's own CI calls it via `uses: ./`, so the wrapper itself is exercised on every push.
 
+Copy-paste templates for both CI systems — including a merge-request patch gate (`verify --baseline` against a worktree snapshot of the target branch) — live in `examples/` (`gitlab-ci.yml`, `github-pr-gate.yml`).
+
 Ironrule verifies itself: the committed `rules.json` holds the project's own rules (no secrets, no `eval()`, no `IRONRULE_LICENSE_KEY` in core, docstrings required), and CI runs `verify src` on every push. The rules file deliberately lives at the repo root — outside the scanned tree — since a rules file inside it would flag its own pattern literals; the same reason CI passes `--exclude 'rulepacks/*'` (pack data is specification, not target code).
 
 ## Key Docs

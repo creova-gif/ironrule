@@ -1,0 +1,41 @@
+# ironrule gate — drop into .gitlab-ci.yml
+#
+# Jobs fail the pipeline when a critical-severity gate blocks
+# (ironrule exit code 1). Adjust `ref:` to the tag/SHA you pin.
+
+stages: [verify]
+
+ironrule:verify:
+  stage: verify
+  image: python:3.12-slim
+  variables:
+    IRONRULE_REF: "v1"                # tag, branch, or SHA
+    IRONRULE_PACKAGE: "git+https://github.com/<owner>/ironrule.git@$IRONRULE_REF"
+  before_script:
+    - pip install "$IRONRULE_PACKAGE"
+  script:
+    - ironrule verify . --rules rules.json --artifact-class production
+  # Optional: gate on the licensed packs instead
+  #   variables:
+  #     IRONRULE_LICENSE_KEY: $IRONRULE_LICENSE_KEY   # masked CI variable
+  #   script:
+  #     - ironrule verify . --pack fintech --artifact-class production
+
+# Patch gate (merge requests): verify the MR tree against a snapshot
+# of the target branch — blocks verdict regressions, the #25 wedge.
+ironrule:patch-gate:
+  stage: verify
+  image: python:3.12-slim
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  variables:
+    IRONRULE_REF: "v1"
+    IRONRULE_PACKAGE: "git+https://github.com/<owner>/ironrule.git@$IRONRULE_REF"
+  before_script:
+    - pip install "$IRONRULE_PACKAGE"
+    # Snapshot the merge target as the pre-patch baseline
+    - git fetch origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" --depth 1
+    - git worktree add .ironrule-base "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+  script:
+    - ironrule verify . --baseline .ironrule-base --rules rules.json
+        --exclude '.ironrule-base/*' --artifact-class production
