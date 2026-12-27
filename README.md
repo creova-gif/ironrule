@@ -26,6 +26,8 @@ python3 -m ironrule.cli verify . --rules rules.json      # exit 1 if a BLOCK gat
 python3 -m ironrule.cli verify . --pack fintech          # enterprise (IRONRULE_LICENSE_KEY)
 python3 -m ironrule.cli verify . --rules rules.json --export bundle.json
 python3 -m ironrule.cli verify . --rules rules.json --sarif results.sarif   # code-scanning annotations
+python3 -m ironrule.cli verify . --rules rules.json --junit results.xml     # CI test reports
+python3 -m ironrule.cli doctor                                            # environment check
 python3 -m ironrule.cli bundle check bundle.json         # verify checksum anchor
 python3 -m ironrule.cli verify patched/ --baseline original/ --rules rules.json   # patch gate
 python3 -m ironrule.cli verify . --baseline HEAD --diff        # patch gate vs committed state

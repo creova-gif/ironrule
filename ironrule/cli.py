@@ -19,6 +19,9 @@ from __future__ import annotations
 import argparse
 import importlib.metadata
 import json
+import os
+import platform
+import shutil
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -37,6 +40,7 @@ from src.packs import AVAILABLE_PACKS as FREE_PACKS
 from src.packs import UnknownRulepack, load_pack
 from src.patch import verify_patch
 from src.refs import RefResolutionError, materialize_tree
+from src.junit import junit_document
 from src.sarif import sarif_document
 from src.schemas import (
     ArtifactClass,
@@ -116,6 +120,9 @@ def _parser() -> argparse.ArgumentParser:
     verify.add_argument("--sarif", metavar="FILE", type=Path,
                         help="write SARIF 2.1.0 results for CI code-scanning "
                         "integrations (non-passed verdicts become results)")
+    verify.add_argument("--junit", metavar="FILE", type=Path,
+                        help="write JUnit XML for CI test-report viewers "
+                        "(each spec verdict becomes a testcase)")
     verify.add_argument("--json", action="store_true",
                         help="emit a machine-readable JSON summary")
 
@@ -172,6 +179,10 @@ def _parser() -> argparse.ArgumentParser:
                       help="also write .github/workflows/ironrule.yml")
     init.add_argument("--force", action="store_true",
                       help="overwrite existing files")
+
+    sub.add_parser(
+        "doctor", help="check the ironrule environment "
+        "(python, git, native binaries, license)")
     return parser
 
 
@@ -324,6 +335,9 @@ def _cmd_verify(args: argparse.Namespace) -> int:
                                exit_code=exit_code),
                 indent=2),
             encoding="utf-8")
+    if args.junit:
+        args.junit.write_text(junit_document(report, rules),
+                              encoding="utf-8")
     summary = report.summary()
     if args.json:
         print(json.dumps({**summary, "audit_verified": audit_ok},
@@ -347,6 +361,8 @@ def _cmd_verify(args: argparse.Namespace) -> int:
             print(f"export: {args.export}")
         if args.sarif:
             print(f"sarif: {args.sarif}")
+        if args.junit:
+            print(f"junit: {args.junit}")
     return EXIT_BLOCKED if report.blocked else 0
 
 
@@ -385,6 +401,9 @@ def _cmd_verify_patch(args: argparse.Namespace, rules: list[Rule],
                                tool_version=_version(), exit_code=exit_code),
                 indent=2),
             encoding="utf-8")
+    if args.junit:
+        args.junit.write_text(junit_document(report.current, rules),
+                              encoding="utf-8")
     summary = report.summary()
     if args.json:
         print(json.dumps({**summary, "audit_verified": audit_ok},
@@ -413,6 +432,8 @@ def _cmd_verify_patch(args: argparse.Namespace, rules: list[Rule],
             print(f"export: {args.export}")
         if args.sarif:
             print(f"sarif: {args.sarif}")
+        if args.junit:
+            print(f"junit: {args.junit}")
     return EXIT_BLOCKED if report.blocked else 0
 
 
@@ -445,6 +466,39 @@ def _cmd_init(args: argparse.Namespace) -> int:
         print(f"wrote {path}")
     print(f"next: {PROG} verify . --rules rules.json")
     return 0
+
+
+def _cmd_doctor(_args: argparse.Namespace) -> int:
+    ok = True
+    print(f"ironrule {_version()} (python {platform.python_version()})")
+    if shutil.which("git"):
+        print("  git: found")
+    else:
+        print("  git: MISSING (needed for --baseline <ref>)")
+        ok = False
+    for name, find, env_var in (
+            ("scanner", native_binary, "IRONRULE_SCANNER"),
+            ("differ", diff_binary, "IRONRULE_DIFF")):
+        path = find()
+        if path:
+            print(f"  native {name}: {path}")
+        else:
+            print(f"  native {name}: not found "
+                  f"(cargo build --release --manifest-path rust/Cargo.toml, "
+                  f"or set {env_var}) — optional, python fallback used")
+    key = os.environ.get("IRONRULE_LICENSE_KEY", "").strip()
+    if not key:
+        print("  license: IRONRULE_LICENSE_KEY unset "
+              "(free baseline pack only)")
+    else:
+        info = inspect_license(key)
+        status = ("valid" if info.valid
+                  else f"INVALID ({info.reason})")
+        print(f"  license: {status}"
+              + (f" — {info.licensee}, {', '.join(info.features)}"
+                 if info.licensee else ""))
+        ok = ok and info.valid
+    return 0 if ok else EXIT_ERROR
 
 
 def _cmd_packs(_args: argparse.Namespace) -> int:
@@ -550,6 +604,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_diff(args)
         case "init":
             return _cmd_init(args)
+        case "doctor":
+            return _cmd_doctor(args)
         case None:
             _parser().print_help()
             return EXIT_ERROR

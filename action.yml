@@ -44,6 +44,10 @@ inputs:
     description: Write SARIF 2.1.0 results to this path (upload with github/codeql-action/upload-sarif)
     required: false
     default: ""
+  junit:
+    description: Write JUnit XML results to this path (CI test-report viewers)
+    required: false
+    default: ""
   license-key:
     description: Signed license key for /ee features (use a secret!)
     required: false
@@ -88,6 +92,7 @@ runs:
         if [ -n "${{ inputs.artifact-class }}" ]; then args+=(--artifact-class "${{ inputs.artifact-class }}"); fi
         if [ -n "${{ inputs.export }}" ]; then args+=(--export "${{ inputs.export }}"); fi
         if [ -n "${{ inputs.sarif }}" ]; then args+=(--sarif "${{ inputs.sarif }}"); fi
+        if [ -n "${{ inputs.junit }}" ]; then args+=(--junit "${{ inputs.junit }}"); fi
         if [ -n "${{ inputs.exclude }}" ]; then
           IFS=',' read -ra globs <<< "${{ inputs.exclude }}"
           for g in "${globs[@]}"; do args+=(--exclude "$g"); done
