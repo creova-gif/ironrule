@@ -23,6 +23,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let mut positional: Vec<String> = Vec::new();
     let mut excludes: Vec<String> = Vec::new();
+    let mut files_from: Option<String> = None;
     let mut raw = false;
     let mut i = 0;
     while i < args.len() {
@@ -33,6 +34,14 @@ fn main() -> ExitCode {
                     return ExitCode::from(2);
                 }
                 excludes.push(args[i + 1].clone());
+                i += 1;
+            }
+            "--files-from" => {
+                if i + 1 >= args.len() {
+                    eprintln!("ironrule-scan: --files-from needs a value");
+                    return ExitCode::from(2);
+                }
+                files_from = Some(args[i + 1].clone());
                 i += 1;
             }
             "--raw" => raw = true,
@@ -57,6 +66,16 @@ fn main() -> ExitCode {
         }
     };
 
+    // --files-from: newline-separated root-relative paths restrict the walk
+    // (the --changed/--staged gate scans only the changed file set).
+    let only: Option<std::collections::HashSet<String>> = files_from.map(|f| {
+        fs::read_to_string(&f)
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_string)
+            .collect()
+    });
+
     let mut files = Vec::new();
     collect(root, &mut files);
     files.sort();
@@ -69,6 +88,11 @@ fn main() -> ExitCode {
         };
         if excludes.iter().any(|g| glob_match(g, &rel)) {
             continue;
+        }
+        if let Some(set) = &only {
+            if !set.contains(&rel) {
+                continue;
+            }
         }
         let Ok(text) = fs::read_to_string(&file) else { continue };
         let masked = if raw {

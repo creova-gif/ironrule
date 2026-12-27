@@ -151,6 +151,7 @@ class VerificationEngine:
         artifact_class: ArtifactClass = ArtifactClass.SYNTHETIC,
         checked_at: str | None = None,
         exclude: Iterable[str] = (),
+        only: Iterable[str] | None = None,
         native: bool = False,
     ) -> CheckResult:
         """End-to-end: run a spec's invariants over a tree, record the verdict."""
@@ -159,7 +160,8 @@ class VerificationEngine:
         evidence: list[str] = []
         for invariant in invs:
             verdict, ev = evaluate_invariant(
-                spec, invariant, root, exclude=exclude, native=native)
+                spec, invariant, root, exclude=exclude, only=only,
+                native=native)
             verdicts.append(verdict)
             evidence.extend(ev)
         return self.record_check(

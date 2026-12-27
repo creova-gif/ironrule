@@ -31,6 +31,8 @@ python3 -m ironrule.cli doctor                                            # envi
 python3 -m ironrule.cli bundle check bundle.json         # verify checksum anchor
 python3 -m ironrule.cli verify patched/ --baseline original/ --rules rules.json   # patch gate
 python3 -m ironrule.cli verify . --baseline HEAD --diff        # patch gate vs committed state
+python3 -m ironrule.cli verify . --staged                      # pre-commit gate (staged files only)
+python3 -m ironrule.cli verify . --changed origin/main         # PR-delta gate (untracked included)
 python3 -m ironrule.cli verify . --rules rules.json --native   # rust scanner (cargo build --release --manifest-path rust/Cargo.toml)
 python3 -m ironrule.cli diff original/ patched/                # structural construct-level diff
 python3 -m ironrule.cli diff v0.1.0 HEAD                       # refs work too

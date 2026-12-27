@@ -108,3 +108,57 @@ def materialize_tree(
             raise RefResolutionError(
                 f"{subpath} does not exist at {spec} ({sha[:7]})")
         yield sliced, f"{spec} ({sha[:7]})"
+
+
+def changed_files(
+    cwd: Path,
+    *,
+    ref: str | None = None,
+    staged: bool = False,
+    subpath: Path | None = None,
+) -> frozenset[str]:
+    """Repo-relative paths changed in the working tree (or staged).
+
+    ``staged`` scopes to ``git diff --cached`` (pre-commit gate); ``ref``
+    scopes to ``git diff <ref>`` plus untracked files — the full pending
+    delta a PR carries. Deleted paths are dropped (nothing to scan).
+    Returned paths are relative to ``subpath`` when given, mirroring
+    ``materialize_tree``'s slice semantics.
+    """
+    repo = _repo_root(cwd)
+    if repo is None:
+        raise RefResolutionError(
+            f"{cwd} is not inside a git repository "
+            "(--staged/--changed need one)")
+    if staged:
+        args = ("diff", "--cached", "--name-only", "--diff-filter=d")
+    else:
+        if ref is None:
+            raise RefResolutionError("changed_files needs a ref or staged=True")
+        if _commit_sha(repo, ref) is None:
+            raise RefResolutionError(
+                f"{ref} does not resolve to a commit in {repo}")
+        args = ("diff", "--name-only", "--diff-filter=d", ref)
+    proc = _git(repo, *args)
+    if proc.returncode != 0:
+        raise RefResolutionError(
+            f"git {' '.join(args)} failed: "
+            f"{proc.stderr.decode('utf-8', 'replace').strip()}")
+    files = {line for line in
+             proc.stdout.decode("utf-8", "replace").splitlines() if line}
+    if not staged:
+        others = _git(repo, "ls-files", "--others", "--exclude-standard")
+        if others.returncode == 0:
+            files.update(line for line in
+                         others.stdout.decode("utf-8", "replace")
+                         .splitlines() if line)
+    if subpath is not None:
+        try:
+            prefix = subpath.resolve().relative_to(repo.resolve())
+        except ValueError:
+            return frozenset()
+        base = "" if prefix.as_posix() == "." else prefix.as_posix()
+        if base:
+            files = {f[len(base) + 1:] for f in files
+                     if f.startswith(base + "/")}
+    return frozenset(files)

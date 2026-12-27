@@ -87,6 +87,7 @@ def verify_rules(
     artifact_class: ArtifactClass = ArtifactClass.SYNTHETIC,
     verified_at: str | None = None,
     exclude: Iterable[str] = (),
+    only: Iterable[str] | None = None,
     native: bool = False,
 ) -> VerificationReport:
     """Verify a set of rules against a source tree, end to end."""
@@ -100,7 +101,7 @@ def verify_rules(
         guard = engine.generate_guard(spec, rule.severity)
         result = engine.run_spec(
             spec, root, artifact_class=artifact_class, checked_at=at,
-            exclude=exclude, native=native)
+            exclude=exclude, only=only, native=native)
         specs.append(spec)
         guards.append(guard)
         results.append(result)

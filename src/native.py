@@ -17,6 +17,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -55,11 +56,13 @@ def native_scan(
     root: Path,
     *,
     exclude: Iterable[str] = (),
+    only: Iterable[str] | None = None,
 ) -> dict[Path, list[tuple[int, str]]] | None:
     """Run the native scanner; None when the binary is unavailable.
 
     Returns the same shape as ``runner.scan``:
     {file: [(line_no, line_text), ...]} for files with hits.
+    ``only`` restricts the walk to root-relative paths (--files-from).
     """
     binary = native_binary()
     if binary is None:
@@ -67,11 +70,21 @@ def native_scan(
     cmd = [str(binary), str(root), pattern.pattern]
     for glob in exclude:
         cmd += ["--exclude", glob]
+    list_path = None
+    if only is not None:
+        fd, name = tempfile.mkstemp(prefix="ironrule-files-", text=True)
+        list_path = name
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write("\n".join(sorted(only)))
+        cmd += ["--files-from", name]
     try:
         proc = subprocess.run(
             cmd, capture_output=True, text=True, timeout=120, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
+    finally:
+        if list_path is not None:
+            Path(list_path).unlink(missing_ok=True)
     if proc.returncode != 0:
         return None
     hits: dict[Path, list[tuple[int, str]]] = {}

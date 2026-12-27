@@ -39,7 +39,11 @@ from src.native import diff_binary, native_binary, native_diff, native_requested
 from src.packs import AVAILABLE_PACKS as FREE_PACKS
 from src.packs import UnknownRulepack, load_pack
 from src.patch import verify_patch
-from src.refs import RefResolutionError, materialize_tree
+from src.refs import (
+    RefResolutionError,
+    changed_files,
+    materialize_tree,
+)
 from src.junit import junit_document
 from src.sarif import sarif_document
 from src.schemas import (
@@ -105,6 +109,12 @@ def _parser() -> argparse.ArgumentParser:
     verify.add_argument("--exclude", metavar="GLOB", action="append",
                         default=[], help="skip files matching GLOB "
                         "(relative to the target tree); repeatable")
+    scope = verify.add_mutually_exclusive_group()
+    scope.add_argument("--staged", action="store_true",
+                       help="scan only staged files (pre-commit gate)")
+    scope.add_argument("--changed", metavar="REF",
+                       help="scan only files changed vs git REF "
+                       "(untracked included) — the PR-delta gate")
     verify.add_argument("--native", action="store_true",
                         help="use the native scanner (ironrule-scan) when "
                         "available; falls back to the python runner")
@@ -308,6 +318,24 @@ def _cmd_verify(args: argparse.Namespace) -> int:
               "(build rust/ or set IRONRULE_SCANNER); "
               "using the python runner", file=sys.stderr)
         native = False
+    if (args.staged or args.changed) and args.baseline:
+        return _error("--staged/--changed scope the working tree; "
+                      "they can't combine with --baseline "
+                      "(the patch gate compares full trees)")
+    only = None
+    if args.staged or args.changed:
+        try:
+            only = changed_files(
+                args.path, ref=args.changed, staged=args.staged,
+                subpath=args.path)
+        except RefResolutionError as exc:
+            return _error(str(exc))
+        mode = "--staged" if args.staged else f"--changed {args.changed}"
+        print(f"{PROG}: {mode} — scanning {len(only)} changed file(s) "
+              f"under {args.path}", file=sys.stderr)
+        if not only:
+            print(f"{PROG}: nothing changed; gate passes vacuously",
+                  file=sys.stderr)
     exclude = list(args.exclude)
     if args.rules and args.rules != "-":
         try:
@@ -322,7 +350,7 @@ def _cmd_verify(args: argparse.Namespace) -> int:
     if args.baseline:
         return _cmd_verify_patch(args, rules, artifact_class, native, exclude)
     report = verify_rules(rules, args.path, artifact_class=artifact_class,
-                          exclude=exclude, native=native)
+                          exclude=exclude, only=only, native=native)
     audit_ok = AuditLog(report.events).verify()
     if args.export:
         bundle = export_records(report.records())

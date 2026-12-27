@@ -75,13 +75,21 @@ def _iter_events(
     return events
 
 
-def scannable_files(root: Path, *, exclude: Iterable[str] = ()) -> list[Path]:
+def scannable_files(
+    root: Path,
+    *,
+    exclude: Iterable[str] = (),
+    only: Iterable[str] | None = None,
+) -> list[Path]:
+    scope = frozenset(only) if only is not None else None
     files = [
         path for path in root.rglob("*")
         if path.is_file()
         and path.suffix in SCANNABLE_EXTENSIONS
         and not any(part in _SKIP_DIRS for part in path.parts)
         and not _excluded(path, root, exclude)
+        and (scope is None
+             or path.relative_to(root).as_posix() in scope)
     ]
     return sorted(files)
 
@@ -91,10 +99,11 @@ def scan(
     root: Path,
     *,
     exclude: Iterable[str] = (),
+    only: Iterable[str] | None = None,
 ) -> dict[Path, list[tuple[int, str]]]:
     """Return {file: [(line_no, line_text), ...]} for every file with a hit."""
     hits: dict[Path, list[tuple[int, str]]] = {}
-    for path in scannable_files(root, exclude=exclude):
+    for path in scannable_files(root, exclude=exclude, only=only):
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
@@ -115,6 +124,7 @@ def evaluate_invariant(
     root: Path,
     *,
     exclude: Iterable[str] = (),
+    only: Iterable[str] | None = None,
     native: bool = False,
 ) -> tuple[Verdict, tuple[str, ...]]:
     """Run one invariant against a tree and return (verdict, evidence)."""
@@ -129,9 +139,10 @@ def evaluate_invariant(
     except re.error as exc:
         return Verdict.INCONCLUSIVE, (f"invalid expression: {exc}",)
 
-    hits = native_scan(pattern, root, exclude=exclude) if native else None
+    hits = (native_scan(pattern, root, exclude=exclude, only=only)
+            if native else None)
     if hits is None:
-        hits = scan(pattern, root, exclude=exclude)
+        hits = scan(pattern, root, exclude=exclude, only=only)
 
     if spec.quantifier is Quantifier.NEVER:
         if hits:
@@ -146,7 +157,8 @@ def evaluate_invariant(
     if spec.quantifier is Quantifier.ALWAYS:
         if spec.scope is Scope.FILE:
             missing = [
-                str(p) for p in scannable_files(root, exclude=exclude)
+                str(p) for p in scannable_files(
+                    root, exclude=exclude, only=only)
                 if p not in hits
             ]
             if missing:

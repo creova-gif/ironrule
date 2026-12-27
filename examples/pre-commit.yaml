@@ -1,0 +1,10 @@
+# .pre-commit-config.yaml — gate staged changes before they commit.
+# Uses the system ironrule install; pin a ref via `rev:` once published.
+- repo: local
+  hooks:
+    - id: ironrule
+      name: ironrule staged gate
+      entry: ironrule verify . --staged --rules rules.json
+      language: system
+      pass_filenames: false
+      always_run: true
