@@ -21,8 +21,9 @@ ironrule:verify:
   #   script:
   #     - ironrule verify . --pack fintech --artifact-class production
 
-# Patch gate (merge requests): verify the MR tree against a snapshot
-# of the target branch — blocks verdict regressions, the #25 wedge.
+# Patch gate (merge requests): --baseline accepts git refs — ironrule
+# materializes the target branch via `git archive`, no worktree needed.
+# Blocks verdict regressions, the #25 wedge.
 ironrule:patch-gate:
   stage: verify
   image: python:3.12-slim
@@ -31,11 +32,11 @@ ironrule:patch-gate:
   variables:
     IRONRULE_REF: "v1"
     IRONRULE_PACKAGE: "git+https://github.com/<owner>/ironrule.git@$IRONRULE_REF"
+    GIT_DEPTH: "0"                      # needed to resolve the target-branch ref
   before_script:
     - pip install "$IRONRULE_PACKAGE"
-    # Snapshot the merge target as the pre-patch baseline
     - git fetch origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" --depth 1
-    - git worktree add .ironrule-base "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
   script:
-    - ironrule verify . --baseline .ironrule-base --rules rules.json
-        --exclude '.ironrule-base/*' --artifact-class production
+    - ironrule verify .
+        --baseline "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+        --rules rules.json --artifact-class production

@@ -26,8 +26,10 @@ python3 -m ironrule.cli verify . --pack fintech          # enterprise (IRONRULE_
 python3 -m ironrule.cli verify . --rules rules.json --export bundle.json
 python3 -m ironrule.cli bundle check bundle.json         # verify checksum anchor
 python3 -m ironrule.cli verify patched/ --baseline original/ --rules rules.json   # patch gate
+python3 -m ironrule.cli verify . --baseline HEAD --diff        # patch gate vs committed state
 python3 -m ironrule.cli verify . --rules rules.json --native   # rust scanner (cargo build --release --manifest-path rust/Cargo.toml)
 python3 -m ironrule.cli diff original/ patched/                # structural construct-level diff
+python3 -m ironrule.cli diff v0.1.0 HEAD                       # refs work too
 python3 -m evals.run_evals && python3 -m benchmarks.run_benchmarks
 ```
 
@@ -43,7 +45,7 @@ The composite action at the repo root gates PRs with one step:
     path: src
     rules: rules.json          # or `pack: baseline` (free) / `pack: fintech`
     exclude: 'rulepacks/*'
-    # baseline: path/to/pre-patch-tree   # patch gate
+    # baseline: origin/main            # patch gate: directory or git ref
     # diff: 'true'                       # structural construct evidence
     # native: 'true'                     # build rust scanner + differ (needs cargo)
     # license-key: ${{ secrets.IRONRULE_LICENSE_KEY }}
@@ -51,7 +53,7 @@ The composite action at the repo root gates PRs with one step:
 
 The action installs ironrule from the pinned ref, optionally builds the Rust binaries, and fails the job on a blocked gate. Ironrule's own CI calls it via `uses: ./`, so the wrapper itself is exercised on every push.
 
-Copy-paste templates for both CI systems — including a merge-request patch gate (`verify --baseline` against a worktree snapshot of the target branch) — live in `examples/` (`gitlab-ci.yml`, `github-pr-gate.yml`).
+Copy-paste templates for both CI systems — including merge-request patch gates — live in `examples/` (`gitlab-ci.yml`, `github-pr-gate.yml`). `--baseline` accepts a directory or a git ref (`HEAD`, `origin/main`, a tag): refs are materialized with `git archive`, so the committed tree at the ref is compared — no worktree or second checkout needed.
 
 Ironrule verifies itself: the committed `rules.json` holds the project's own rules (no secrets, no `eval()`, no `IRONRULE_LICENSE_KEY` in core, docstrings required), and CI runs `verify src` on every push. The rules file deliberately lives at the repo root — outside the scanned tree — since a rules file inside it would flag its own pattern literals; the same reason CI passes `--exclude 'rulepacks/*'` (pack data is specification, not target code).
 

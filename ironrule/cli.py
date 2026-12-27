@@ -33,6 +33,7 @@ from src.native import diff_binary, native_binary, native_diff, native_requested
 from src.packs import AVAILABLE_PACKS as FREE_PACKS
 from src.packs import UnknownRulepack, load_pack
 from src.patch import verify_patch
+from src.refs import RefResolutionError, materialize_tree
 from src.schemas import (
     ArtifactClass,
     Rule,
@@ -55,6 +56,7 @@ Examples:
   ironrule verify . --pack baseline                  # free pack
   ironrule verify . --pack fintech --export bundle.json   # licensed pack
   ironrule verify patched/ --baseline original/ --rules rules.json
+  ironrule verify . --baseline HEAD --diff            # vs committed state
 
 Rules file: JSON array of {"title","body","source","severity","tags"?}
 where source is product|compliance|safety and severity is info|warning|critical.
@@ -98,8 +100,10 @@ def _parser() -> argparse.ArgumentParser:
     verify.add_argument("--native", action="store_true",
                         help="use the native scanner (ironrule-scan) when "
                         "available; falls back to the python runner")
-    verify.add_argument("--baseline", metavar="DIR", type=Path,
-                        help="pre-patch tree; compares verdicts and blocks regressions")
+    verify.add_argument("--baseline", metavar="DIR|REF",
+                        help="pre-patch tree: a directory or git ref "
+                        "(HEAD, main, tag); compares verdicts and "
+                        "blocks regressions")
     verify.add_argument("--diff", action="store_true",
                         help="with --baseline: attach the native structural "
                         "diff (construct-level changes) to the report")
@@ -140,10 +144,12 @@ def _parser() -> argparse.ArgumentParser:
 
     diff = sub.add_parser(
         "diff", help="structural diff between two trees (native binary)",
-        epilog="Examples:\n  ironrule diff original/ patched/ --json\n",
+        epilog="Examples:\n"
+               "  ironrule diff original/ patched/ --json\n"
+               "  ironrule diff v0.1.0 HEAD\n",
         formatter_class=argparse.RawDescriptionHelpFormatter)
-    diff.add_argument("baseline", type=Path, help="baseline tree")
-    diff.add_argument("current", type=Path, help="patched tree")
+    diff.add_argument("baseline", help="baseline tree: directory or git ref")
+    diff.add_argument("current", help="patched tree: directory or git ref")
     diff.add_argument("--json", action="store_true",
                       help="emit the raw JSON diff document")
     return parser
@@ -249,19 +255,26 @@ def _cmd_verify(args: argparse.Namespace) -> int:
 
 def _cmd_verify_patch(args: argparse.Namespace, rules: list[Rule],
                       artifact_class: ArtifactClass, native: bool) -> int:
-    if not args.baseline.is_dir():
-        return _error(f"{args.baseline} is not a directory.\n"
-                      f"  example: {PROG} verify patched/ "
-                      "--baseline original/ --rules rules.json")
     structural = args.diff
     if structural and diff_binary() is None:
         print(f"{PROG}: warning: ironrule-diff not found "
               "(build rust/ or set IRONRULE_DIFF); "
               "skipping structural evidence", file=sys.stderr)
         structural = False
-    report = verify_patch(rules, args.baseline, args.path,
-                          artifact_class=artifact_class, exclude=args.exclude,
-                          native=native, structural=structural)
+    try:
+        with materialize_tree(args.baseline, cwd=args.path,
+                              subpath=args.path) as (baseline_root, desc):
+            if desc != args.baseline:
+                print(f"{PROG}: baseline resolved: {desc}",
+                      file=sys.stderr)
+            report = verify_patch(
+                rules, baseline_root, args.path,
+                artifact_class=artifact_class, exclude=args.exclude,
+                native=native, structural=structural)
+    except RefResolutionError as exc:
+        return _error(f"{exc}\n  example: {PROG} verify patched/ "
+                      "--baseline original/ --rules rules.json\n"
+                      f"           {PROG} verify . --baseline HEAD")
     audit_ok = (AuditLog(report.baseline.events).verify()
                 and AuditLog(report.current.events).verify())
     if args.export:
@@ -271,7 +284,7 @@ def _cmd_verify_patch(args: argparse.Namespace, rules: list[Rule],
         print(json.dumps({**summary, "audit_verified": audit_ok},
                          indent=2, sort_keys=True))
     else:
-        print(f"patch: baseline={summary['baseline']} "
+        print(f"patch: baseline={args.baseline} "
               f"current={summary['current']} "
               f"artifact_class={summary['artifact_class']}")
         print(f"specs: {summary['specs']}  deltas: {len(summary['deltas'])}  "
@@ -345,13 +358,20 @@ def _cmd_license(args: argparse.Namespace) -> int:
 
 
 def _cmd_diff(args: argparse.Namespace) -> int:
-    for tree in (args.baseline, args.current):
-        if not tree.is_dir():
-            return _error(f"{tree} is not a directory.")
     if diff_binary() is None:
         return _error("ironrule-diff not found; build it with "
                       "cargo build --release --manifest-path rust/Cargo.toml")
-    report = native_diff(args.baseline, args.current)
+    try:
+        with materialize_tree(args.baseline, cwd=Path.cwd()) as (base, b_desc), \
+             materialize_tree(args.current, cwd=Path.cwd()) as (curr, c_desc):
+            for spec, desc in ((args.baseline, b_desc),
+                               (args.current, c_desc)):
+                if desc != spec:
+                    print(f"{PROG}: resolved {spec} -> {desc}",
+                          file=sys.stderr)
+            report = native_diff(base, curr)
+    except RefResolutionError as exc:
+        return _error(str(exc))
     if report is None:
         return _error("ironrule-diff produced no usable output")
     s = report["summary"]

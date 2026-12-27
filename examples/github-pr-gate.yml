@@ -1,6 +1,8 @@
 # .github/workflows/ironrule.yml — PR gate with structural diff evidence.
 # The action installs ironrule from the pinned ref; cargo builds the
 # native scanner + differ when native/diff are enabled.
+# --baseline accepts git refs: the base branch is materialized via
+# `git archive`, no worktree or checkout juggling needed.
 name: ironrule
 on: [pull_request]
 jobs:
@@ -9,17 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0                    # needed for the baseline snapshot
-      - name: Snapshot merge base
-        run: |
-          git fetch origin "$GITHUB_BASE_REF" --depth 1
-          git worktree add .ironrule-base "origin/$GITHUB_BASE_REF"
+          fetch-depth: 0                    # needed to resolve origin/$GITHUB_BASE_REF
       - uses: <owner>/ironrule@v1
         with:
           path: .
           rules: rules.json
-          baseline: .ironrule-base
-          exclude: '.ironrule-base/*'
+          baseline: origin/${{ github.base_ref }}
           diff: 'true'                      # construct-level change evidence
           native: 'true'                    # comment-masked scanner
           license-key: ${{ secrets.IRONRULE_LICENSE_KEY }}

@@ -21,7 +21,7 @@ inputs:
     required: false
     default: ""
   baseline:
-    description: Pre-patch tree for patch-equivalence verification
+    description: Pre-patch tree (directory or git ref, e.g. origin/main) for patch-equivalence verification
     required: false
     default: ""
   diff:
