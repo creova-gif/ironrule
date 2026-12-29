@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ironrule — Written rules, enforced.</title>
+<meta name="description" content="ironrule compiles written product, compliance, and safety rules into executable gates. AI writes the code — ironrule proves conformance before it merges.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" type="image/svg+xml" href="gatemark.svg">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="#top" aria-label="ironrule home">
+    <svg class="gatemark" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="4" fill="#E8510F"/>
+      <rect x="5" y="19" width="14" height="4" rx="1" fill="#1A1917" transform="rotate(-28 12 21)"/>
+      <rect x="21" y="12" width="4" height="14" rx="1" fill="#1A1917"/>
+      <circle cx="7" cy="10" r="1.8" fill="#1A1917"/>
+      <circle cx="12" cy="7.5" r="1.8" fill="#1A1917"/>
+    </svg>
+    <span class="brand-word">IRONRULE</span>
+  </a>
+  <nav class="nav-links" aria-label="Primary">
+    <a href="#how">PRODUCT</a>
+    <a href="#packs">RULEPACKS</a>
+    <a href="https://github.com/justinmafie/ironrule#readme">DOCS</a>
+    <a href="#enterprise">ENTERPRISE</a>
+  </nav>
+  <div class="nav-actions">
+    <a class="github-link" href="https://github.com/justinmafie/ironrule">GITHUB <span aria-hidden="true">↗</span></a>
+    <a class="btn btn-gate btn-sm" href="#get-started">GET STARTED</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ===================== HERO ===================== -->
+  <section class="hero">
+    <p class="kicker"><span class="kicker-rule" aria-hidden="true"></span>SPEC-FIRST CODE VERIFICATION</p>
+    <h1 class="hero-title">WRITTEN RULES, ENFORCED.</h1>
+    <p class="hero-sub">Turn written product, compliance, and safety rules into executable
+    gates. AI writes the code — ironrule proves conformance before it merges.</p>
+    <div class="hero-cta">
+      <button class="btn btn-gate" id="install-btn" data-copy="pip install ironrule">PIP INSTALL IRONRULE</button>
+      <a class="btn btn-light" href="#gate-report">SEE A GATE RUN</a>
+    </div>
+    <p class="hero-meta">
+      <span>OSS · zero dependencies</span>
+      <span>GitHub · GitLab CI</span>
+      <span>SOC 2 evidence export</span>
+    </p>
+
+    <div class="term" role="img" aria-label="Terminal showing ironrule verify blocking a patch that introduces two rule regressions">
+      <div class="term-chrome">
+        <span class="term-dot"></span><span class="term-dot"></span>
+        <span class="term-title">gate — ci/pipeline</span>
+      </div>
+      <pre class="term-body"><code><span class="t-dim">$</span> ironrule verify . --baseline main --diff
+<span class="t-dim">patch: baseline=main current=. artifact_class=synthetic</span>
+specs: 3  deltas: 2  regressions: 2
+  spec-6fb0 <span class="t-vio">passed -&gt; violated</span> <span class="t-tag">REGRESSION</span>
+  spec-af3c <span class="t-vio">passed -&gt; violated</span> <span class="t-tag">REGRESSION</span>
+<span class="t-dim">diff: 1 modified (constructs body~1) · audit: 24 events, chain verified</span>
+<span class="t-gate">gate: BLOCKED</span></code></pre>
+      <div class="term-foot"><span>exit 2</span><span>3 specs · 2 regressions</span></div>
+      <div class="hazard" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <!-- ===================== HOW ===================== -->
+  <section class="section" id="how">
+    <div class="section-head">
+      <h2>THE RULE YOU WROTE<br>IS THE GATE THAT RUNS.</h2>
+      <p>No DSL to learn. No separate policy language. The sentence in your
+      rules file compiles to a property spec, executes against the real
+      tree, and produces a verdict with evidence.</p>
+    </div>
+    <ol class="pipeline">
+      <li class="stage">
+        <span class="stage-num">1</span>
+        <h3>WRITE</h3>
+        <p>Plain-language rules in <code>rules.json</code>. The backticked
+        text is the pattern; the sentence is the intent.</p>
+        <pre class="code-mini"><code>{ "title": "No hardcoded secrets",
+  "body": "…never contain `password =`",
+  "source": "safety",
+  "severity": "critical" }</code></pre>
+      </li>
+      <li class="stage-arrow" aria-hidden="true">→</li>
+      <li class="stage">
+        <span class="stage-num">2</span>
+        <h3>COMPILE</h3>
+        <p>The compiler extracts quantifier, scope, and predicate into a
+        property spec — and says so when it had to assume.</p>
+        <pre class="code-mini"><code>spec-6fb0
+quantifier: NEVER
+pattern: /password =/
+scope: tree · severity: critical</code></pre>
+      </li>
+      <li class="stage-arrow" aria-hidden="true">→</li>
+      <li class="stage">
+        <span class="stage-num">3</span>
+        <h3>GATE</h3>
+        <p>Verdicts become a decision: passed, warned, or blocked — recorded
+        in a hash-chained audit log.</p>
+        <pre class="code-mini"><code>spec-6fb0  VIOLATED  2 hits
+  src/app.py:3: password = "hunter2"
+gate: BLOCKED · exit 2</code></pre>
+      </li>
+    </ol>
+  </section>
+
+  <!-- ===================== GATE REPORT ===================== -->
+  <section class="section section-concrete" id="gate-report">
+    <div class="section-head">
+      <h2>A GATE RUN, READ IN SECONDS.</h2>
+      <p>The report a reviewer sees when a patch crosses a rule. Every line
+      is evidence — hits cite file and line, regressions name the baseline,
+      the audit chain proves the record wasn't edited after the fact.</p>
+    </div>
+
+    <div class="report">
+      <div class="report-head">
+        <div>
+          <h3 class="report-title">GATE RUN #1,847 <span class="report-cmd">verify --baseline --diff</span></h3>
+          <p class="report-meta">main · 0b80a2c · ci/pipeline · 2025-11-02 14:31 UTC · 6.2s · 152 specs</p>
+        </div>
+        <div class="report-verdict">
+          <span class="stamp stamp-block" id="verdict-stamp">BLOCKED</span>
+        </div>
+      </div>
+
+      <div class="report-grid">
+        <div class="panel panel-table">
+          <h4 class="panel-head">SPEC RESULTS — 2 REGRESSIONS</h4>
+          <table>
+            <thead>
+              <tr><th>SPEC</th><th>QUANTIFIER</th><th>PATTERN</th><th>SCOPE</th><th>HITS</th><th>VERDICT</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="mono">spec-92a1</td><td>NEVER</td><td class="mono">password =</td><td class="mono">src/</td><td>2</td><td><span class="chip chip-block">BLOCKED</span></td></tr>
+              <tr><td class="mono">spec-31cc</td><td>NEVER</td><td class="mono">eval(</td><td class="mono">src/</td><td>1</td><td><span class="chip chip-block">BLOCKED</span></td></tr>
+              <tr><td class="mono">spec-7d3e</td><td>NEVER</td><td class="mono">PRIVATE KEY</td><td class="mono">repo</td><td>0</td><td><span class="chip chip-pass">PASSED</span></td></tr>
+              <tr><td class="mono">spec-4f00</td><td>ALWAYS</td><td class="mono">tests/ exists</td><td class="mono">repo</td><td>1</td><td><span class="chip chip-pass">PASSED</span></td></tr>
+              <tr><td class="mono">spec-b81c</td><td>ALWAYS</td><td class="mono">docstring on public</td><td class="mono">src/</td><td>4</td><td><span class="chip chip-warn">WARN</span></td></tr>
+              <tr><td class="mono">spec-e2aa</td><td>NEVER</td><td class="mono">IRONRULE_LICENSE_KEY</td><td class="mono">src/</td><td>0</td><td><span class="chip chip-pass">PASSED</span></td></tr>
+              <tr><td class="mono">spec-aa19</td><td>EVENTUALLY</td><td class="mono">migration rollback</td><td class="mono">db/</td><td>—</td><td><span class="chip chip-skip">SKIPPED</span></td></tr>
+              <tr><td class="mono">spec-c044</td><td>NEVER</td><td class="mono">print( in ee/</td><td class="mono">ee/</td><td>0</td><td><span class="chip chip-pass">PASSED</span></td></tr>
+            </tbody>
+          </table>
+          <div class="delta-block">
+            <h4 class="panel-head">BASELINE DELTAS — VS MAIN@13AF7EA</h4>
+            <div class="delta-row">
+              <span class="mono">spec-92a1&nbsp;&nbsp;password =</span>
+              <span class="delta-flow"><span class="chip chip-pass-outline">PASSED</span> → <span class="chip chip-block">BLOCKED</span> <em>REGRESSION</em></span>
+            </div>
+            <div class="delta-row">
+              <span class="mono">spec-31cc&nbsp;&nbsp;eval(</span>
+              <span class="delta-flow"><span class="chip chip-pass-outline">PASSED</span> → <span class="chip chip-block">BLOCKED</span> <em>NEW VIOLATION</em></span>
+            </div>
+          </div>
+          <div class="repro"><span class="t-dim">reproduce:</span> ironrule verify . --rules rules.json --baseline 13af7ea --diff --export proof.json</div>
+        </div>
+
+        <aside class="report-side">
+          <div class="panel panel-dark">
+            <h4 class="panel-head-dark">STRUCTURAL DIFF — 3 FILES</h4>
+            <ul class="diff-list mono">
+              <li><span>src/runner.py</span><span class="t-gate">modified · 2 sig~ · 3 body~</span></li>
+              <li><span>src/engine.py</span><span class="t-gate">modified · +1 def · 1 body~</span></li>
+              <li><span>README.md</span><span class="t-dim2">comments_only</span></li>
+            </ul>
+          </div>
+          <div class="panel">
+            <h4 class="panel-head">AUDIT CHAIN</h4>
+            <ul class="audit-list mono">
+              <li><span>entry 4,812</span><span>sha256:9f3e…a1c</span></li>
+              <li><span>entry 4,811</span><span>sha256:b77d…02f</span></li>
+              <li class="audit-ok"><span>chain intact</span><span>verified</span></li>
+            </ul>
+          </div>
+          <div class="stats">
+            <div class="stat"><strong>147</strong><span>PASSED</span></div>
+            <div class="stat stat-warn"><strong>3</strong><span>WARNINGS</span></div>
+            <div class="stat stat-block"><strong>2</strong><span>BLOCKED</span></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== MOMENTS ===================== -->
+  <section class="section" id="moments">
+    <div class="section-head">
+      <h2>EVERY MOMENT A RULE<br>CAN BE CROSSED, GATED.</h2>
+    </div>
+    <div class="moments">
+      <div class="moment">
+        <h3>AUTHOR</h3>
+        <p class="moment-label">pre-commit hook</p>
+        <pre class="code-mini"><code>ironrule verify . --staged</code></pre>
+        <p>Scans only the staged delta. Fast enough to live in a commit hook —
+        seconds, not a CI round-trip.</p>
+      </div>
+      <div class="moment">
+        <h3>REVIEW</h3>
+        <p class="moment-label">pull request</p>
+        <pre class="code-mini"><code>ironrule verify . \
+  --baseline origin/main --diff</code></pre>
+        <p>Compares the patch against the merge base. Regressions block;
+        a pre-existing violation doesn't bury your PR.</p>
+      </div>
+      <div class="moment">
+        <h3>CI</h3>
+        <p class="moment-label">pipeline gate</p>
+        <pre class="code-mini"><code>- uses: justinmafie/ironrule@v1
+  with:
+    baseline: origin/main
+    sarif: results.sarif</code></pre>
+        <p>Composite action for GitHub, templates for GitLab. SARIF feeds code
+        scanning so violations annotate the diff itself.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== EXPORTS ===================== -->
+  <section class="section section-concrete" id="exports">
+    <div class="section-head">
+      <h2>VERDICTS THAT TRAVEL.</h2>
+      <p>Three export formats, three distinct consumers — the same verified
+      report, readable wherever your org already looks.</p>
+    </div>
+    <div class="exports">
+      <div class="export-card">
+        <h3 class="mono">--export proof.json</h3>
+        <p class="export-name">EVIDENCE BUNDLE</p>
+        <p>Checksum-verified JSON bundle: specs, verdicts, evidence, audit
+        chain. <code>bundle check</code> re-verifies integrity offline.</p>
+        <p class="export-for">For auditors and incident review</p>
+      </div>
+      <div class="export-card">
+        <h3 class="mono">--sarif results.sarif</h3>
+        <p class="export-name">SARIF 2.1.0</p>
+        <p>Standard code-scanning format. Repo-relative URIs so findings
+        annotate the PR diff in GitHub, GitLab, or Azure.</p>
+        <p class="export-for">For code scanning and review UX</p>
+      </div>
+      <div class="export-card">
+        <h3 class="mono">--junit report.xml</h3>
+        <p class="export-name">JUNIT XML</p>
+        <p>Each spec becomes a testcase — violations as failures, blocked
+        invariants as errors. Drops into any test-report viewer.</p>
+        <p class="export-for">For CI dashboards teams already run</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== OPEN CORE ===================== -->
+  <section class="section" id="packs">
+    <div class="section-head">
+      <h2>OPEN CORE, HARD BOUNDARY.</h2>
+      <p>The compiler, engine, gates, and exports are Apache-2.0 and
+      dependency-free. Vertical rulepacks are license-gated — and the
+      boundary is enforced by ironrule's own rules in CI.</p>
+    </div>
+    <div class="tiers">
+      <div class="tier">
+        <h3>COMMUNITY</h3>
+        <p class="tier-price">Apache-2.0 · free</p>
+        <ul>
+          <li>Rule→spec compiler, gate engine, audit chain</li>
+          <li>Patch gate + git-ref baselines</li>
+          <li>Pre-commit, changed-file, CI surfaces</li>
+          <li>SARIF · JUnit · evidence bundles</li>
+          <li>Baseline security rulepack</li>
+        </ul>
+        <code class="tier-cmd">pip install ironrule</code>
+      </div>
+      <div class="tier tier-dark">
+        <h3>TEAM &amp; ENTERPRISE</h3>
+        <p class="tier-price">License-gated rulepacks</p>
+        <ul>
+          <li>Fintech, medtech, safety-critical packs</li>
+          <li>Signed license keys (<span class="mono">irl_*</span>) with feature scope + expiry</li>
+          <li>Post-release drift monitoring &amp; evidence packs</li>
+          <li>Priority spec coverage for your vertical</li>
+        </ul>
+        <code class="tier-cmd">IRONRULE_LICENSE_KEY=irl_… ironrule verify . --pack medtech</code>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TRUST ===================== -->
+  <section class="section section-forge" id="trust">
+    <div class="section-head">
+      <h2>BUILT TO BE AUDITED.</h2>
+    </div>
+    <div class="trust-grid">
+      <div class="trust">
+        <strong class="trust-num">0</strong>
+        <h3>RUNTIME DEPENDENCIES</h3>
+        <p>Stdlib-only Python core. No supply chain, no network calls —
+        your code never leaves the machine.</p>
+      </div>
+      <div class="trust">
+        <strong class="trust-num">185</strong>
+        <h3>TESTS IN CI</h3>
+        <p>And ironrule gates its own repo: CI runs <code>verify src</code>
+        against the project's own rules file. Dogfood or it didn't happen.</p>
+      </div>
+      <div class="trust">
+        <strong class="trust-num">sha256</strong>
+        <h3>HASH-CHAINED AUDIT</h3>
+        <p>Every decision is recorded in a tamper-evident chain, verified
+        on each run. The record is the proof.</p>
+      </div>
+      <div class="trust">
+        <strong class="trust-num">open</strong>
+        <h3>THREAT MODEL IN THE REPO</h3>
+        <p>Licensing is HMAC obfuscation-grade and says so. The structural
+        differ is heuristic and says so. Honest limits beat hidden ones.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== FAQ ===================== -->
+  <section class="section" id="faq">
+    <div class="section-head"><h2>ASKED, ANSWERED.</h2></div>
+    <div class="faq">
+      <details>
+        <summary>Is this a linter?</summary>
+        <p>No. A linter checks style against a fixed ruleset. ironrule executes
+        <em>your</em> written rules — compiled to property specs — against trees
+        and patches, and produces a gate decision with an audit record. The
+        unit of work is the verdict, not the warning.</p>
+      </details>
+      <details>
+        <summary>Does my code leave the machine?</summary>
+        <p>No. The core is stdlib-only Python plus optional local Rust binaries.
+        There are no network calls at runtime — verification, licensing checks,
+        and exports all happen offline.</p>
+      </details>
+      <details>
+        <summary>What does "inconclusive" mean on a gate?</summary>
+        <p>A spec with no usable executor reports INCONCLUSIVE and blocks a
+        BLOCK gate. We'd rather stop the merge than pretend a rule was checked.</p>
+      </details>
+      <details>
+        <summary>How deep is the code analysis?</summary>
+        <p>Honestly: comment-masked regex scanning plus a heuristic construct
+        differ (signature/body classification, comments-only detection) — not a
+        full per-language AST yet. Tree-sitter depth is on the roadmap and the
+        README says exactly that.</p>
+      </details>
+      <details>
+        <summary>What's in the enterprise layer?</summary>
+        <p>Vertical compliance rulepacks (fintech, medtech, safety-critical),
+        signed license keys, and post-release drift/evidence helpers. The
+        <code>src/</code> open core never imports <code>ee/</code> — the boundary
+        is a rule enforced in our own CI.</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===================== CTA ===================== -->
+  <section class="section section-cta" id="get-started">
+    <h2>YOUR RULES DESERVE<br>A GATE.</h2>
+    <div class="hero-cta">
+      <button class="btn btn-gate" data-copy="pip install ironrule">PIP INSTALL IRONRULE</button>
+      <a class="btn btn-light" href="https://github.com/justinmafie/ironrule">READ THE DOCS</a>
+    </div>
+    <pre class="install-line mono">$ ironrule init --workflow && ironrule verify . <span class="t-dim"># first gate in ~60s</span></pre>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <a class="brand" href="#top">
+      <svg class="gatemark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="4" fill="#E8510F"/>
+        <rect x="5" y="19" width="14" height="4" rx="1" fill="#1A1917" transform="rotate(-28 12 21)"/>
+        <rect x="21" y="12" width="4" height="14" rx="1" fill="#1A1917"/>
+        <circle cx="7" cy="10" r="1.8" fill="#1A1917"/>
+        <circle cx="12" cy="7.5" r="1.8" fill="#1A1917"/>
+      </svg>
+      <span class="brand-word">IRONRULE</span>
+    </a>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="https://github.com/justinmafie/ironrule">GitHub</a>
+      <a href="https://github.com/justinmafie/ironrule/blob/main/docs/THREAT_MODEL.md">Threat model</a>
+      <a href="https://github.com/justinmafie/ironrule/blob/main/SECURITY.md">Security</a>
+      <a href="https://github.com/justinmafie/ironrule/blob/main/CHANGELOG.md">Changelog</a>
+    </nav>
+    <p class="footer-note">Apache-2.0 · v0.1.0 · Zero dependencies</p>
+  </div>
+</footer>
+
+<script src="main.js"></script>
+</body>
+</html>
