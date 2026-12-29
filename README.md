@@ -1,70 +1,115 @@
-# Ironrule — Spec-First Code Verification & Routine AI Safety
+<p align="center">
+  <img src="docs/assets/readme-hero.png" alt="ironrule — written rules, enforced" width="100%">
+</p>
 
-**Slug:** `ironrule`  
-**Cluster:** Agentic Coordination, Marketplaces & Cyber Defense  
-**a16z Big Ideas 2027:** #23 (AI safety becomes routine), #25 (AI repairs old code), #27 (Programmers define the rules)  
-**YC / Program Fit:** Own Your Intelligence, The $15-an-Hour Expert  
-**License Model:** `open-core`
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-E8510F" alt="Apache-2.0"></a>
+  <img src="https://img.shields.io/badge/python-%E2%89%A53.11-1A1917" alt="Python ≥3.11">
+  <img src="https://img.shields.io/badge/runtime%20deps-0-1A1917" alt="zero runtime dependencies">
+  <img src="https://img.shields.io/badge/tests-185%20passing-1D7A4D" alt="185 tests passing">
+</p>
 
-## Primary Wedge
-Turns written product, compliance, and safety rules into executable property specs, invariant tests, and runtime guards—so engineers define what must hold while AI writes, patches legacy code, and proves conformance before and after release.
+**ironrule** compiles written product, compliance, and safety rules into
+executable property specs, invariant checks, and gate decisions — so
+engineers define what must hold while AI writes and patches code, with a
+verifiable record before and after release. Fully local, stdlib-only, no
+network calls: your code never leaves the machine.
 
-## Frontier Research Core (2025–2026)
-Directly operationalizes the shift toward spec-first engineering (#27), routine pre/post-release agent safety monitoring (#23), and requirement-checked automated legacy code patching (#25).
-
-## Secondary Markets Unlocked
-- Regulated fintech, medtech, and aerospace software engineering teams
-- Enterprise AI coding-agent QA and governance
-- Continuous SOC 2, ISO 27001, and FDA software audit automation
-
-## Usage
-
-```bash
-python3 -m ironrule.cli init --workflow                  # scaffold rules.json + CI gate
-python3 -m ironrule.cli verify .                        # built-in baseline pack (free)
-python3 -m ironrule.cli verify . --rules rules.json      # exit 1 if a BLOCK gate blocks
-python3 -m ironrule.cli verify . --pack fintech          # enterprise (IRONRULE_LICENSE_KEY)
-python3 -m ironrule.cli verify . --rules rules.json --export bundle.json
-python3 -m ironrule.cli verify . --rules rules.json --sarif results.sarif   # code-scanning annotations
-python3 -m ironrule.cli verify . --rules rules.json --junit results.xml     # CI test reports
-python3 -m ironrule.cli doctor                                            # environment check
-python3 -m ironrule.cli bundle check bundle.json         # verify checksum anchor
-python3 -m ironrule.cli verify patched/ --baseline original/ --rules rules.json   # patch gate
-python3 -m ironrule.cli verify . --baseline HEAD --diff        # patch gate vs committed state
-python3 -m ironrule.cli verify . --staged                      # pre-commit gate (staged files only)
-python3 -m ironrule.cli verify . --changed origin/main         # PR-delta gate (untracked included)
-python3 -m ironrule.cli verify . --rules rules.json --native   # rust scanner (cargo build --release --manifest-path rust/Cargo.toml)
-python3 -m ironrule.cli diff original/ patched/                # structural construct-level diff
-python3 -m ironrule.cli diff v0.1.0 HEAD                       # refs work too
-python3 -m evals.run_evals && python3 -m benchmarks.run_benchmarks
+```console
+$ ironrule verify . --baseline main --diff
+patch: baseline=main current=. artifact_class=synthetic
+specs: 3  deltas: 2  regressions: 2
+  spec-6fb0 passed -> violated REGRESSION
+  spec-af3c passed -> violated REGRESSION
+diff: 1 modified (constructs body~1) · audit: 24 events, chain verified
+gate: BLOCKED
 ```
 
-`pip install -e .` exposes the `ironrule` command.
+## Get started
 
-### GitHub Action
+```bash
+pip install ironrule
+ironrule init --workflow      # scaffold rules.json + a CI gate
+ironrule verify .             # first gate in about a minute
+```
 
-The composite action at the repo root gates PRs with one step:
+The rule you write is the gate that runs — plain-language rules in
+`rules.json`; the `` `backticked` `` text is the pattern, the sentence is
+the intent:
+
+```json
+{ "title": "No hardcoded secrets",
+  "body": "The codebase must never contain `password =`",
+  "source": "safety", "severity": "critical" }
+```
+
+## Every moment a rule can be crossed
+
+```bash
+ironrule verify . --staged                        # pre-commit: staged files only
+ironrule verify . --changed origin/main           # PR delta: what you touched
+ironrule verify . --baseline origin/main --diff   # patch gate + structural evidence
+ironrule verify . --rules rules.json --native     # rust scanner (optional)
+```
+
+A `--rules` file inside the scanned tree is auto-excluded — specification
+is not target code — so `init` then `verify` gates cleanly.
+
+## Verdicts that travel
+
+```bash
+ironrule verify . --export bundle.json   # checksum-verified evidence bundle
+ironrule verify . --sarif results.sarif  # SARIF 2.1.0 → code scanning
+ironrule verify . --junit results.xml    # JUnit XML → test-report viewers
+ironrule bundle check bundle.json        # re-verify integrity offline
+```
+
+## GitHub Action
 
 ```yaml
-- uses: <owner>/ironrule@v1
+- uses: justinmafie/ironrule@v1
   with:
     path: src
     rules: rules.json          # or `pack: baseline` (free) / `pack: fintech`
-    exclude: 'rulepacks/*'
-    # baseline: origin/main            # patch gate: directory or git ref
-    # sarif: ironrule.sarif            # SARIF for codeql-action/upload-sarif
-    # diff: 'true'                       # structural construct evidence
-    # native: 'true'                     # build rust scanner + differ (needs cargo)
+    # baseline: origin/main    # patch gate: directory or git ref
+    # sarif: ironrule.sarif    # for codeql-action/upload-sarif
+    # diff: 'true'             # structural construct evidence
+    # native: 'true'           # build rust binaries (needs cargo)
     # license-key: ${{ secrets.IRONRULE_LICENSE_KEY }}
 ```
 
-The action installs ironrule from the pinned ref, optionally builds the Rust binaries, and fails the job on a blocked gate. Ironrule's own CI calls it via `uses: ./`, so the wrapper itself is exercised on every push.
+Templates for GitHub PR gates, GitLab CI, and pre-commit live in
+`examples/`. Ironrule verifies itself: CI runs `verify src` against this
+repo's own `rules.json` on every push, and invokes the composite action
+via `uses: ./`.
 
-Copy-paste templates for both CI systems — including merge-request patch gates — live in `examples/` (`gitlab-ci.yml`, `github-pr-gate.yml`). `--baseline` accepts a directory or a git ref (`HEAD`, `origin/main`, a tag): refs are materialized with `git archive`, so the committed tree at the ref is compared — no worktree or second checkout needed.
+## Open core, hard boundary
 
-Ironrule verifies itself: the committed `rules.json` holds the project's own rules (no secrets, no `eval()`, no `IRONRULE_LICENSE_KEY` in core, docstrings required), and CI runs `verify src` on every push. A `--rules` file inside the scanned tree is auto-excluded — specification, not target code — so `init` then `verify` gates cleanly. The same reason CI passes `--exclude 'rulepacks/*'` (pack data is specification, not target code).
+| | Community — Apache-2.0 | Team & Enterprise (`/ee`) |
+|---|---|---|
+| | Compiler · engine · gates · audit | Vertical rulepacks (fintech, medtech, safety-critical) |
+| | Patch gate + git-ref baselines | Signed `irl_*` license keys |
+| | Pre-commit · PR · CI surfaces | Drift monitoring & evidence packs |
+| | SARIF · JUnit · bundles | Priority spec coverage |
+| Get | `pip install ironrule` | `IRONRULE_LICENSE_KEY=irl_…` |
 
-## Key Docs
-- `PROJECT_SPEC.md`, `TASKS.md`, `AGENTS.md`, `CLAUDE.md`, `SECURITY.md`
-- `docs/MOAT.md`, `docs/THREAT_MODEL.md`, `docs/strategy/moat_register.yaml`
-- `docs/word/ironrule-build-spec.docx`
+`src/` never imports `ee/` — the boundary is a rule enforced in our own
+CI ([ADR-001](docs/adr/001-core-architecture.md)).
+
+## Docs
+
+- [Documentation index](docs/README.md) · [CLI reference](docs/api/CLI.md)
+- [Dev setup](docs/development/SETUP.md) · [Release runbook](docs/deployment/RELEASE.md)
+- [Threat model](docs/THREAT_MODEL.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+## Honest limits
+
+- Structural diff is heuristic construct extraction, not a full
+  per-language AST (tree-sitter is the roadmap).
+- License keys are HMAC obfuscation-grade, not piracy-proof — see the
+  [threat model](docs/THREAT_MODEL.md).
+- A spec with no usable executor reports INCONCLUSIVE and blocks a BLOCK
+  gate. We'd rather stop the merge than pretend a rule was checked.
+
+---
+Apache-2.0 · zero dependencies · `pip install ironrule`
