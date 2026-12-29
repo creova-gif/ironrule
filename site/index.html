@@ -5,6 +5,52 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ironrule — Written rules, enforced.</title>
 <meta name="description" content="ironrule compiles written product, compliance, and safety rules into executable gates. AI writes the code — ironrule proves conformance before it merges.">
+<!-- Canonical host assumed pending deploy — see RELEASE_READINESS.md -->
+<link rel="canonical" href="https://ironrule.dev/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ironrule — Written rules, enforced.">
+<meta property="og:description" content="Turn written product, compliance, and safety rules into executable gates. Zero dependencies. Runs in pre-commit, PR, and CI.">
+<meta property="og:url" content="https://ironrule.dev/">
+<meta property="og:image" content="https://ironrule.dev/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ironrule — Written rules, enforced.">
+<meta name="twitter:description" content="Turn written product, compliance, and safety rules into executable gates. Zero dependencies. Runs in pre-commit, PR, and CI.">
+<meta name="twitter:image" content="https://ironrule.dev/og.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "ironrule",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Any",
+  "description": "Compiles written product, compliance, and safety rules into executable property specs, invariant checks, and gate decisions with a hash-chained audit trail.",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "featureList": "Rule-to-spec compiler, gate engine, patch gate vs git refs, change-scoped verification, SARIF 2.1.0 / JUnit / evidence bundle exports, license-gated vertical rulepacks"
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {"@type": "Question", "name": "Is ironrule a linter?",
+     "acceptedAnswer": {"@type": "Answer", "text": "No. A linter checks style against a fixed ruleset. ironrule executes your written rules — compiled to property specs — against trees and patches, and produces a gate decision with an audit record."}},
+    {"@type": "Question", "name": "Does code leave the machine?",
+     "acceptedAnswer": {"@type": "Answer", "text": "No. The core is stdlib-only Python plus optional local Rust binaries. There are no network calls at runtime."}},
+    {"@type": "Question", "name": "What does inconclusive mean on a gate?",
+     "acceptedAnswer": {"@type": "Answer", "text": "A spec with no usable executor reports INCONCLUSIVE and blocks a BLOCK gate rather than pretending a rule was checked."}},
+    {"@type": "Question", "name": "How deep is the code analysis?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Comment-masked regex scanning plus a heuristic construct differ — not a full per-language AST yet. Tree-sitter depth is on the roadmap."}},
+    {"@type": "Question", "name": "What is in the enterprise layer?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Vertical compliance rulepacks (fintech, medtech, safety-critical), signed license keys, and post-release drift/evidence helpers."}}
+  ]
+}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">

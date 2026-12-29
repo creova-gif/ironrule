@@ -1,0 +1,48 @@
+# ironrule
+
+> ironrule compiles written product, compliance, and safety rules into
+> executable property specs, invariant checks, and gate decisions — so
+> engineers define what must hold while AI writes and patches code,
+> with a verifiable record before and after release.
+
+## What it does
+
+- Rule→spec compiler: plain-language rules in `rules.json` compile to
+  property specs (quantifier, scope, predicate) with assumption notes.
+- Verdict engine: NEVER / ALWAYS / EVENTUALLY runners produce PASSED,
+  VIOLATED, FAILED, or INCONCLUSIVE verdicts with file:line evidence.
+- Gate decisions: verdicts become PASS / WARN / BLOCK with exit codes.
+- Patch gate: `verify --baseline <git-ref|dir> --diff` compares verdicts
+  across trees; regressions block, pre-existing violations don't.
+- Change-scoped verify: `--staged` (pre-commit) and `--changed <ref>`
+  (PR delta) scan only what changed.
+- Exports: evidence bundles (checksum-verified JSON), SARIF 2.1.0 for
+  code scanning, JUnit XML for test-report viewers.
+- Audit: every decision lands in a hash-chained log verified each run.
+- Open core: Apache-2.0 stdlib-only core (`src/`); license-gated `/ee`
+  vertical rulepacks (fintech, medtech, safety-critical) via signed
+  `irl_*` keys.
+
+## Who it's for
+
+Software engineers and platform/DevEx teams shipping agent-written or
+regulated code; regulated fintech/medtech/aerospace teams; AI
+coding-agent governance.
+
+## Key facts
+
+- Zero runtime dependencies (stdlib-only Python); optional Rust
+  accelerators with Python fallback.
+- Fully local: no network calls at runtime; code never leaves the machine.
+- `pip install ironrule` → `ironrule init --workflow` → `ironrule verify .`
+- Runs at author-time (pre-commit), review-time (PR delta + baseline
+  compare), and CI-time (GitHub composite action, GitLab templates).
+- Honest limits: structural diff is heuristic (not tree-sitter AST);
+  license keys are HMAC obfuscation-grade — both documented in-repo.
+
+## Links
+
+- Home: https://ironrule.dev/
+- Pricing: https://ironrule.dev/pricing.md
+- Source & docs: https://github.com/justinmafie/ironrule
+- Threat model: https://github.com/justinmafie/ironrule/blob/main/docs/THREAT_MODEL.md
