@@ -7,9 +7,9 @@
 | 1 Product completeness | PASS | full CLI surface shipped; no production-facing fakes (see PRODUCT_AUDIT) |
 | 2 Architecture | PASS | ADR-001 boundary enforced + documented (PRODUCT_ARCHITECTURE) |
 | 3 Brand | PASS | Paper kit built + audited (DESIGN_SYSTEM_AUDIT) |
-| 4 UI/UX | PASS (scoped) | product is a CLI — TUI-quality output, structured JSON, SARIF/JUnit for GUI consumers; marketing site in progress |
-| 5 Marketing | IN PROGRESS | Paper kit exists; `site/` landing implementing it |
-| 6 Repository | PASS | docs/ADR/CI/templates complete; no remote yet |
+| 4 UI/UX | PASS (scoped) | product is a CLI — TUI-quality output, structured JSON, SARIF/JUnit for GUI consumers; `site/` verified at 1440/390 with a11y basics |
+| 5 Marketing | PASS (pending deploy) | `site/` implements Paper 04a + OG/social + llms.txt/pricing.md/robots/sitemap; EARLY_TRACTION plan written; deploy needs host + remote |
+| 6 Repository | PASS | docs/ADR/CI/PR+issue templates/CODEOWNERS complete; no remote yet |
 | 7 Quality | PASS | 185 tests, self-verifying dogfood, cargo build in CI |
 | 8 Release | BLOCKED(external) | needs git remote + credentials to publish |
 
