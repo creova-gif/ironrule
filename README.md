@@ -50,6 +50,7 @@ ironrule verify . --staged                        # pre-commit: staged files onl
 ironrule verify . --changed origin/main           # PR delta: what you touched
 ironrule verify . --baseline origin/main --diff   # patch gate + structural evidence
 ironrule verify . --rules rules.json --native     # rust scanner (optional)
+ironrule inspect --rules rules.json               # audit what each rule compiled to
 ```
 
 A `--rules` file inside the scanned tree is auto-excluded — specification

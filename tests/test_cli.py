@@ -169,6 +169,50 @@ class TestVerify(unittest.TestCase):
         self.assertIn("IRONRULE_LICENSE_KEY", err)
 
 
+class TestInspect(unittest.TestCase):
+    def test_inspect_rules_shows_compiled_specs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "rules.json"
+            path.write_text(RULES)
+            code, out, _ = run_cli(["inspect", "--rules", str(path)])
+        self.assertEqual(code, 0)
+        self.assertIn("No eval", out)
+        self.assertIn("quantifier=never", out)
+        self.assertIn("assumption", out)
+
+    def test_inspect_needs_authoring_exits_1(self):
+        rules = json.dumps([{
+            "title": "Something vague",
+            "body": "Things should be reasonable.",
+            "source": "product",
+            "severity": "warning",
+        }])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "rules.json"
+            path.write_text(rules)
+            code, out, _ = run_cli(["inspect", "--rules", str(path)])
+        self.assertEqual(code, EXIT_BLOCKED)
+        self.assertIn("needs authoring", out)
+        self.assertIn("1 need(s)", out)
+
+    def test_inspect_json_shape(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "rules.json"
+            path.write_text(RULES)
+            code, out, _ = run_cli(["inspect", "--rules", str(path), "--json"])
+        self.assertEqual(code, 0)
+        data = json.loads(out)
+        spec = data["rules"][0]["spec"]
+        self.assertEqual(spec["quantifier"], "never")
+        self.assertEqual(spec["predicate"], "\\beval\\(")
+        self.assertFalse(data["rules"][0]["needs_authoring"])
+
+    def test_inspect_default_pack(self):
+        code, out, _ = run_cli(["inspect"])
+        self.assertEqual(code, 0)
+        self.assertIn("spec spec-", out)  # baseline pack compiled specs
+
+
 class TestPacks(unittest.TestCase):
     def test_packs_list_no_license_needed(self):
         code, out, _ = run_cli(["packs", "list"])

@@ -7,7 +7,7 @@ Generated against `main` (`ironrule --help` + per-subcommand help).
 | Code | Meaning |
 |---|---|
 | 0 | Passed / command succeeded |
-| 1 | Gate BLOCKED (verify, `bundle check` failure) |
+| 1 | Gate BLOCKED (verify, `bundle check` failure, `inspect` un-authored specs) |
 | 2 | Usage or environment error (bad args, missing git, invalid key) |
 
 ## `ironrule verify <path>`
@@ -39,6 +39,28 @@ auto-excluded.
 
 Mutual exclusions: `--rules` vs `--pack`; `--staged` vs `--changed`;
 `--staged`/`--changed` cannot combine with `--baseline`.
+
+## `ironrule inspect [--rules FILE | --pack NAME] [--json]`
+
+Show the compiled `PropertySpec` behind each written rule — quantifier,
+scope, predicate, bound — plus every inference the heuristic compiler
+made (`assumption:` lines) so the compilation can be audited before a
+gate trusts it. Rules with no extractable predicate print
+`needs authoring` (inconclusive specs block gates by design), and
+`inspect` exits 1 when any rule lacks a usable predicate.
+
+```text
+$ ironrule inspect --rules rules.json
+No eval() in core [rule-c1faa7ec...] severity=critical source=safety
+  spec spec-e6cdf2f5...: never 'No eval() in core' @ repo
+  predicate: \beval\(
+  assumption: quantifier=never via 'never'
+  assumption: scope defaulted to repo
+  assumption: predicate extracted from backticked pattern
+inspect: 4 rule(s), 0 need(s) manual predicate authoring
+```
+
+Defaults to the built-in `baseline` pack with no flag.
 
 ## `ironrule init [--dir DIR] [--workflow] [--force]`
 

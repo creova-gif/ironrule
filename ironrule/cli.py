@@ -6,6 +6,7 @@ CLI can reach both layers.
 
 Subcommands:
   verify    Run rules over a source tree; exit 1 when a BLOCK gate blocks.
+  inspect   Show the compiled spec behind each written rule.
   diff      Structural construct diff between two trees (native binary).
   packs     List enterprise vertical rulepacks.
   bundle    Check an export bundle's checksum.
@@ -34,6 +35,7 @@ from ee.license_check import (
 from ee.rulepacks import AVAILABLE_PACKS as EE_PACKS
 from ee.rulepacks import load_rulepack
 from src.audit import AuditLog
+from src.compiler import compile_rule_text
 from src.exports import export_records, load_bundle, save_bundle, verify_bundle
 from src.native import diff_binary, native_binary, native_diff, native_requested
 from src.packs import AVAILABLE_PACKS as FREE_PACKS
@@ -135,6 +137,26 @@ def _parser() -> argparse.ArgumentParser:
                         "(each spec verdict becomes a testcase)")
     verify.add_argument("--json", action="store_true",
                         help="emit a machine-readable JSON summary")
+
+    inspect = sub.add_parser(
+        "inspect",
+        help="show the compiled spec behind each written rule",
+        epilog="Examples:\n"
+               "  ironrule inspect --rules rules.json\n"
+               "  ironrule inspect --pack fintech --json\n\n"
+               "The compiler is heuristic: every inference is reported as an\n"
+               "assumption. Rules whose spec still needs a predicate print\n"
+               "'needs authoring' — inconclusive specs block gates, so\n"
+               "inspect exits 1 when any rule lacks a usable predicate.\n",
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    ispec = inspect.add_mutually_exclusive_group()
+    ispec.add_argument("--rules", metavar="FILE",
+                       help="JSON rules file, or '-' for stdin")
+    ispec.add_argument("--pack", metavar="NAME",
+                       help="rulepack to inspect (free or licensed); "
+                            "default: baseline")
+    inspect.add_argument("--json", action="store_true",
+                         help="emit the compiled specs as JSON")
 
     packs = sub.add_parser(
         "packs", help="list enterprise vertical rulepacks",
@@ -293,24 +315,32 @@ def _load_pack(name: str) -> list[Rule]:
     return list(load_rulepack(name).rules)
 
 
-def _cmd_verify(args: argparse.Namespace) -> int:
-    if not args.path.is_dir():
-        return _error(f"{args.path} is not a directory.\n"
-                      f"  example: {PROG} verify . --rules rules.json")
+def _resolve_rules(args: argparse.Namespace, command: str) -> list[Rule] | int:
+    """Load rules from --rules/--pack (default: baseline); returns rules or an error exit code."""
     try:
         if args.rules:
-            rules = _load_rules(args.rules)
-        elif args.pack:
-            rules = _load_pack(args.pack)
-        else:
-            rules = _load_pack("baseline")
-            print("verify: no --rules/--pack given, "
-                  "using built-in 'baseline' pack", file=sys.stderr)
+            return _load_rules(args.rules)
+        if args.pack:
+            return _load_pack(args.pack)
+        rules = _load_pack("baseline")
+        print(f"{command}: no --rules/--pack given, "
+              "using built-in 'baseline' pack", file=sys.stderr)
+        return rules
     except (OSError, json.JSONDecodeError, SchemaError, UnknownRulepack) as exc:
         return _error(str(exc))
     except EnterpriseFeatureUnavailable as exc:
         return _error(f"{exc}\n  set IRONRULE_LICENSE_KEY, or use --rules "
                       "with the open-source rule format")
+
+
+def _cmd_verify(args: argparse.Namespace) -> int:
+    if not args.path.is_dir():
+        return _error(f"{args.path} is not a directory.\n"
+                      f"  example: {PROG} verify . --rules rules.json")
+    resolved = _resolve_rules(args, "verify")
+    if isinstance(resolved, int):
+        return resolved
+    rules = resolved
     artifact_class = ArtifactClass(args.artifact_class)
     native = args.native or native_requested()
     if native and native_binary() is None:
@@ -529,6 +559,45 @@ def _cmd_doctor(_args: argparse.Namespace) -> int:
     return 0 if ok else EXIT_ERROR
 
 
+def _cmd_inspect(args: argparse.Namespace) -> int:
+    resolved = _resolve_rules(args, "inspect")
+    if isinstance(resolved, int):
+        return resolved
+    rules = resolved
+    compiled = [(rule, compile_rule_text(rule)) for rule in rules]
+    if args.json:
+        print(json.dumps({"rules": [{
+            "rule_id": rule.rule_id,
+            "title": rule.title,
+            "source": rule.source.value,
+            "severity": rule.severity.value,
+            "spec": comp.spec.to_dict(),
+            "assumptions": list(comp.assumptions),
+            "needs_authoring": not comp.spec.predicate,
+        } for rule, comp in compiled]}, indent=2, sort_keys=True))
+    else:
+        for rule, comp in compiled:
+            spec = comp.spec
+            print(f"{rule.title} [{rule.rule_id}] "
+                  f"severity={rule.severity.value} source={rule.source.value}")
+            print(f"  spec {spec.spec_id}: {spec.quantifier.value} "
+                  f"{spec.subject!r} @ {spec.scope.value}")
+            if spec.predicate:
+                print(f"  predicate: {spec.predicate}")
+            else:
+                print("  predicate: (none — spec needs authoring)")
+            if spec.bound is not None:
+                print(f"  bound: {spec.bound} events")
+            for note in comp.assumptions:
+                print(f"  assumption: {note}")
+        needs = sum(1 for _, c in compiled if not c.spec.predicate)
+        print(f"inspect: {len(compiled)} rule(s), "
+              f"{needs} need(s) manual predicate authoring")
+    if any(not c.spec.predicate for _, c in compiled):
+        return EXIT_BLOCKED
+    return 0
+
+
 def _cmd_packs(_args: argparse.Namespace) -> int:
     for name in FREE_PACKS:
         print(f"{name} (free)")
@@ -622,6 +691,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     match args.command:
         case "verify":
             return _cmd_verify(args)
+        case "inspect":
+            return _cmd_inspect(args)
         case "packs":
             return _cmd_packs(args)
         case "bundle":
