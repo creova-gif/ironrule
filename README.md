@@ -67,7 +67,7 @@ ironrule bundle check bundle.json        # re-verify integrity offline
 ## GitHub Action
 
 ```yaml
-- uses: justinmafie/ironrule@v1
+- uses: creova-gif/ironrule@v1
   with:
     path: src
     rules: rules.json          # or `pack: baseline` (free) / `pack: fintech`

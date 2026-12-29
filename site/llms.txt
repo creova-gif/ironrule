@@ -42,7 +42,7 @@ coding-agent governance.
 
 ## Links
 
-- Home: https://ironrule.dev/
-- Pricing: https://ironrule.dev/pricing.md
-- Source & docs: https://github.com/justinmafie/ironrule
-- Threat model: https://github.com/justinmafie/ironrule/blob/main/docs/THREAT_MODEL.md
+- Home: https://creova-gif.github.io/ironrule/
+- Pricing: https://creova-gif.github.io/ironrule/pricing.md
+- Source & docs: https://github.com/creova-gif/ironrule
+- Threat model: https://github.com/creova-gif/ironrule/blob/main/docs/THREAT_MODEL.md

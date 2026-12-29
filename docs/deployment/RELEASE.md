@@ -4,26 +4,17 @@ Publish runbook. Everything below requires credentials/remotes that live
 outside this repo — see RELEASE_READINESS.md for what is currently
 blocked.
 
-## 1. Remote
+## 1. Remote — done
 
-```bash
-git remote add origin <url>
-git push -u origin main --tags   # pushes v0.1.0
-```
-
-Site links assume `github.com/justinmafie/ironrule` — update `site/`,
-`action.yml` examples, and `README.md` if the remote lands elsewhere.
-
-## 2. Floating action tag
-
-The composite action is referenced as `justinmafie/ironrule@v1`:
+`origin` → https://github.com/creova-gif/ironrule (main, v0.1.0, v1
+pushed). The action is usable as `creova-gif/ironrule@v1`; re-point `v1`
+at each stable release:
 
 ```bash
 git tag -f v1 && git push origin v1 --force
 ```
 
-Re-point `v1` at each stable release. List in the GitHub Marketplace
-from the repo's Actions page once pushed.
+List in the GitHub Marketplace from the repo's Actions page.
 
 ## 3. PyPI
 
@@ -38,14 +29,11 @@ Optional extras already declared: `dev` (pytest/ruff/mypy).
 
 ## 4. Site hosting
 
-`site/` is fully static — serve as-is from GitHub Pages (Settings →
-Pages → `/site` or a `gh-pages` worktree), Netlify, or Vercel. After
-deploy:
-
-- Replace `https://ironrule.dev` in `index.html` (canonical, og:url,
-  og:image, twitter:image), `robots.txt`, `sitemap.xml`, `llms.txt`,
-  `pricing.md` with the real domain — or confirm `ironrule.dev`.
-- Verify `og.png` resolves publicly (1200×630).
+`site/` is fully static, live on GitHub Pages at
+https://creova-gif.github.io/ironrule/ (main `/site`). To move to a
+custom domain, add a CNAME in Pages settings and update the canonical /
+og / sitemap URLs currently pointing at the Pages URL. Verify `og.png`
+resolves publicly (1200×630) after any move.
 
 ## 5. Version policy
 
