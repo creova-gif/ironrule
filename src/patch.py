@@ -42,7 +42,7 @@ class PatchReport:
     current: VerificationReport
     deltas: tuple[SpecDelta, ...]
     # Construct-level diff evidence from the native differ, when requested.
-    structural: dict | None = None
+    structural: dict[str, Any] | None = None
 
     @property
     def regressions(self) -> tuple[SpecDelta, ...]:

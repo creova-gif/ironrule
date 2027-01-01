@@ -10,6 +10,11 @@ jobs:
           python-version: "3.12"
       - name: Build native scanner
         run: cargo build --release --manifest-path rust/Cargo.toml
+      - name: Static analysis (ruff + mypy --strict)
+        run: |
+          pip install -e ".[dev]"
+          ruff check src tests benchmarks ee
+          mypy --strict src benchmarks ee
       - name: Run unit tests
         run: python3 -m unittest discover -s tests -v
       - name: Self-verify core against rules.json

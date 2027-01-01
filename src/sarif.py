@@ -29,6 +29,7 @@ _EVIDENCE = re.compile(r"^(?P<path>.+?):(?P<line>\d+): ?(?P<text>.*)$")
 
 def _artifact_uri(path_text: str, root: Path) -> str | None:
     p = Path(path_text)
+    rel: Path | PurePosixPath
     try:
         rel = p.resolve().relative_to(root.resolve())
     except (ValueError, OSError):
@@ -77,8 +78,8 @@ def sarif_run(
     for res in report.results:
         if res.verdict is Verdict.PASSED:
             continue
-        spec = spec_by_id.get(res.spec_id)
-        rule = rules_by_id.get(spec.rule_id) if spec else None
+        res_spec = spec_by_id.get(res.spec_id)
+        rule = rules_by_id.get(res_spec.rule_id) if res_spec else None
         level = _LEVEL.get(rule.severity, "error") if rule else "error"
         locations = []
         for item in res.evidence:

@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from ironrule.cli import EXIT_BLOCKED, main
 from src.sarif import sarif_document
-from src.schemas import ArtifactClass, Rule, RuleSource, Severity, Verdict
+from src.schemas import Rule, RuleSource, Severity
 from src.verify import verify_rules
 
 RULES = json.dumps([{

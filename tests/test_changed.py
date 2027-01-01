@@ -63,7 +63,7 @@ class TestChangedScope(unittest.TestCase):
 
     def test_changed_detects_violation_in_touched_file(self):
         (self.repo / "clean.py").write_text("x = eval('1')\n")
-        code, out, err = run_cli([
+        code, _out, err = run_cli([
             "verify", str(self.repo), "--rules", str(self.rules),
             "--changed", "HEAD"])
         self.assertEqual(code, EXIT_BLOCKED, err)
@@ -103,7 +103,7 @@ class TestChangedScope(unittest.TestCase):
         self.assertEqual(code, EXIT_BLOCKED)
 
     def test_changed_clean_tree_passes_vacuously(self):
-        code, out, err = run_cli([
+        code, _out, err = run_cli([
             "verify", str(self.repo), "--rules", str(self.rules),
             "--changed", "HEAD"])
         self.assertEqual(code, 0)
@@ -117,7 +117,7 @@ class TestChangedScope(unittest.TestCase):
         self.assertIn("can't combine", err)
 
     def test_changed_bad_ref_errors(self):
-        code, _out, err = run_cli([
+        code, _out, _err = run_cli([
             "verify", str(self.repo), "--rules", str(self.rules),
             "--changed", "no-such-ref"])
         self.assertEqual(code, EXIT_ERROR)
