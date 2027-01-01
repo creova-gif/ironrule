@@ -26,7 +26,7 @@ class RefResolutionError(Exception):
     """A baseline spec was neither a directory nor a resolvable git ref."""
 
 
-def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
+def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(
         ["git", "-C", str(repo), *args],
         capture_output=True,

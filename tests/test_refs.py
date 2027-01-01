@@ -84,15 +84,16 @@ class TestMaterializeTree(unittest.TestCase):
 
     def test_missing_subpath_at_ref_raises(self):
         (self.repo / "newdir").mkdir()
-        with self.assertRaises(RefResolutionError):
-            with materialize_tree("HEAD", cwd=self.repo,
-                                  subpath=self.repo / "newdir"):
-                pass
+        with self.assertRaises(RefResolutionError), materialize_tree("HEAD", cwd=self.repo,
+                              subpath=self.repo / "newdir"):
+            pass
 
     def test_bad_spec_raises(self):
-        with self.assertRaises(RefResolutionError):
-            with materialize_tree("not-a-ref", cwd=self.repo):
-                pass
+        with (
+            self.assertRaises(RefResolutionError),
+            materialize_tree("not-a-ref", cwd=self.repo),
+        ):
+            pass
 
     def test_old_ref_shows_committed_state_not_worktree(self):
         (self.repo / "src" / "app.py").write_text("x = eval('1')\n")
@@ -129,7 +130,7 @@ class TestRefBaselineCli(unittest.TestCase):
 
     def test_verify_against_head_blocks_regression(self):
         (self.repo / "app.py").write_text("x = eval('1')\n")
-        code, out, err = run_cli([
+        code, out, _err = run_cli([
             "verify", str(self.repo), "--baseline", "HEAD",
             "--rules", str(self.rules)])
         self.assertEqual(code, EXIT_BLOCKED)

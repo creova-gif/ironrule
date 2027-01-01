@@ -28,7 +28,7 @@ gate: BLOCKED
 ## Get started
 
 ```bash
-pip install ironrule
+pip install "git+https://github.com/creova-gif/ironrule"
 ironrule init --workflow      # scaffold rules.json + a CI gate
 ironrule verify .             # first gate in about a minute
 ```
@@ -92,7 +92,7 @@ via `uses: ./`.
 | | Patch gate + git-ref baselines | Signed `irl_*` license keys |
 | | Pre-commit · PR · CI surfaces | Drift monitoring & evidence packs |
 | | SARIF · JUnit · bundles | Priority spec coverage |
-| Get | `pip install ironrule` | `IRONRULE_LICENSE_KEY=irl_…` |
+| Get | `pip install "git+https://github.com/creova-gif/ironrule"` | `IRONRULE_LICENSE_KEY=irl_…` |
 
 `src/` never imports `ee/` — the boundary is a rule enforced in our own
 CI ([ADR-001](docs/adr/001-core-architecture.md)).
@@ -113,4 +113,4 @@ CI ([ADR-001](docs/adr/001-core-architecture.md)).
   gate. We'd rather stop the merge than pretend a rule was checked.
 
 ---
-Apache-2.0 · zero dependencies · `pip install ironrule`
+Apache-2.0 · zero dependencies · `pip install "git+https://github.com/creova-gif/ironrule"`

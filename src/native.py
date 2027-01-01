@@ -20,6 +20,7 @@ import subprocess
 import tempfile
 from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -101,7 +102,7 @@ def native_scan(
     return hits
 
 
-def native_diff(baseline: Path, current: Path) -> dict | None:
+def native_diff(baseline: Path, current: Path) -> dict[str, Any] | None:
     """Run the structural differ; None when the binary is unavailable.
 
     Returns the parsed JSON document: {"files": [...], "summary": {...}}.
@@ -118,7 +119,7 @@ def native_diff(baseline: Path, current: Path) -> dict | None:
     if proc.returncode not in (0, 1):
         return None
     try:
-        report: dict = json.loads(proc.stdout)
+        report: dict[str, Any] = json.loads(proc.stdout)
     except json.JSONDecodeError:
         return None
     return report
